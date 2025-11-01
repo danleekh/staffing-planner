@@ -1,0 +1,133 @@
+export namespace backend {
+	
+	export class Cell {
+	    Week: string;
+	    Span: number;
+	    HasBar: boolean;
+	    InitiativeID: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Cell(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.Week = source["Week"];
+	        this.Span = source["Span"];
+	        this.HasBar = source["HasBar"];
+	        this.InitiativeID = source["InitiativeID"];
+	    }
+	}
+	export class Engineer {
+	    ID: string;
+	    Name: string;
+	    CapacityName: string;
+	    SPPerWeek: number;
+	    Competencies: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new Engineer(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.ID = source["ID"];
+	        this.Name = source["Name"];
+	        this.CapacityName = source["CapacityName"];
+	        this.SPPerWeek = source["SPPerWeek"];
+	        this.Competencies = source["Competencies"];
+	    }
+	}
+	export class Initiative {
+	    ID: string;
+	    Name: string;
+	    PlannedStart: string;
+	    PlannedEnd: string;
+	    HardStart?: string;
+	    HardDeadline?: string;
+	    TotalStoryPts: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Initiative(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.ID = source["ID"];
+	        this.Name = source["Name"];
+	        this.PlannedStart = source["PlannedStart"];
+	        this.PlannedEnd = source["PlannedEnd"];
+	        this.HardStart = source["HardStart"];
+	        this.HardDeadline = source["HardDeadline"];
+	        this.TotalStoryPts = source["TotalStoryPts"];
+	    }
+	}
+	export class Row {
+	    Engineer: Engineer;
+	    Cells: Cell[];
+	
+	    static createFrom(source: any = {}) {
+	        return new Row(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.Engineer = this.convertValues(source["Engineer"], Engineer);
+	        this.Cells = this.convertValues(source["Cells"], Cell);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class SchedulePage {
+	    Weeks: string[];
+	    Rows: Row[];
+	    Initiatives: Record<string, Initiative>;
+	
+	    static createFrom(source: any = {}) {
+	        return new SchedulePage(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.Weeks = source["Weeks"];
+	        this.Rows = this.convertValues(source["Rows"], Row);
+	        this.Initiatives = this.convertValues(source["Initiatives"], Initiative, true);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+
+}
+
