@@ -1,0 +1,224 @@
+# Staffing Plan Configuration
+# This file defines initiatives, engineers, and their assignments
+
+initiatives:
+  - id: iniA
+    name: Platform Migration
+    planned_start: "2025-01-06"
+    planned_end: "2025-03-14"
+    hard_deadline: "2025-03-21"
+    total_story_pts: 180
+
+  - id: iniB
+    name: Mobile App v2
+    planned_start: "2025-01-20"
+    planned_end: "2025-04-11"
+    total_story_pts: 240
+
+  - id: iniC
+    name: API Refactor
+    planned_start: "2025-02-10"
+    planned_end: "2025-04-04"
+    total_story_pts: 160
+
+  - id: iniD
+    name: Analytics Dashboard
+    planned_start: "2025-03-17"
+    planned_end: "2025-06-06"
+    hard_deadline: "2025-06-13"
+    total_story_pts: 200
+
+  - id: iniE
+    name: Security Audit
+    planned_start: "2025-04-14"
+    planned_end: "2025-06-27"
+    total_story_pts: 140
+
+  - id: iniF
+    name: Performance Optimization
+    planned_start: "2025-05-12"
+    planned_end: "2025-08-01"
+    total_story_pts: 220
+
+  - id: iniG
+    name: User Onboarding Flow
+    planned_start: "2025-07-07"
+    planned_end: "2025-09-19"
+    total_story_pts: 180
+
+  - id: iniH
+    name: Payment Integration
+    planned_start: "2025-08-04"
+    planned_end: "2025-10-17"
+    hard_deadline: "2025-10-24"
+    total_story_pts: 260
+
+  - id: iniI
+    name: ML Recommendations
+    planned_start: "2025-09-15"
+    planned_end: "2025-12-05"
+    total_story_pts: 300
+
+  - id: iniJ
+    name: Infrastructure Upgrade
+    planned_start: "2025-10-13"
+    planned_end: "2025-12-26"
+    total_story_pts: 160
+
+engineers:
+  - id: e1
+    name: Alice Chen
+    capacity_name: Senior
+    sp_per_week: 25
+    competencies: [FE, API]
+
+  - id: e2
+    name: Bob Kumar
+    capacity_name: Mid
+    sp_per_week: 20
+    competencies: [API, Data]
+
+  - id: e3
+    name: Carol Davis
+    capacity_name: Senior
+    sp_per_week: 25
+    competencies: [FE, Mobile]
+
+  - id: e4
+    name: David Park
+    capacity_name: Junior
+    sp_per_week: 15
+    competencies: [API, Testing]
+
+  - id: e5
+    name: Emma Wilson
+    capacity_name: Senior
+    sp_per_week: 25
+    competencies: [Data, ML]
+
+  - id: e6
+    name: Ashok Patel
+    capacity_name: Mid
+    sp_per_week: 20
+    competencies: [API, Performance]
+
+assignments:
+  # Platform Migration (iniA)
+  - initiative_id: iniA
+    engineer_id: e1
+    start_week: "2025-W02"
+    duration_weeks: 10
+
+  - initiative_id: iniA
+    engineer_id: e4
+    start_week: "2025-W02"
+    duration_weeks: 10
+
+  # Mobile App v2 (iniB)
+  - initiative_id: iniB
+    engineer_id: e3
+    start_week: "2025-W04"
+    duration_weeks: 12
+
+  - initiative_id: iniB
+    engineer_id: e1
+    start_week: "2025-W12"
+    duration_weeks: 4
+
+  # API Refactor (iniC)
+  - initiative_id: iniC
+    engineer_id: e2
+    start_week: "2025-W07"
+    duration_weeks: 8
+
+  - initiative_id: iniC
+    engineer_id: e4
+    start_week: "2025-W12"
+    duration_weeks: 3
+
+  # Analytics Dashboard (iniD)
+  - initiative_id: iniD
+    engineer_id: e5
+    start_week: "2025-W12"
+    duration_weeks: 12
+
+  - initiative_id: iniD
+    engineer_id: e1
+    start_week: "2025-W16"
+    duration_weeks: 8
+
+  # Security Audit (iniE)
+  - initiative_id: iniE
+    engineer_id: e2
+    start_week: "2025-W16"
+    duration_weeks: 11
+
+  - initiative_id: iniE
+    engineer_id: e4
+    start_week: "2025-W16"
+    duration_weeks: 11
+
+  # Performance Optimization (iniF)
+  - initiative_id: iniF
+    engineer_id: e3
+    start_week: "2025-W20"
+    duration_weeks: 12
+
+  - initiative_id: iniF
+    engineer_id: e1
+    start_week: "2025-W24"
+    duration_weeks: 8
+
+  - initiative_id: iniF
+    engineer_id: e6
+    start_week: "2025-W22"
+    duration_weeks: 4
+
+  # User Onboarding Flow (iniG)
+  - initiative_id: iniG
+    engineer_id: e2
+    start_week: "2025-W28"
+    duration_weeks: 10
+
+  - initiative_id: iniG
+    engineer_id: e4
+    start_week: "2025-W28"
+    duration_weeks: 10
+
+  # Payment Integration (iniH)
+  - initiative_id: iniH
+    engineer_id: e1
+    start_week: "2025-W32"
+    duration_weeks: 11
+
+  - initiative_id: iniH
+    engineer_id: e3
+    start_week: "2025-W32"
+    duration_weeks: 11
+
+  # ML Recommendations (iniI)
+  - initiative_id: iniI
+    engineer_id: e5
+    start_week: "2025-W24"
+    duration_weeks: 12
+
+  - initiative_id: iniI
+    engineer_id: e2
+    start_week: "2025-W38"
+    duration_weeks: 8
+
+  # Infrastructure Upgrade (iniJ)
+  - initiative_id: iniJ
+    engineer_id: e4
+    start_week: "2025-W38"
+    duration_weeks: 11
+
+  - initiative_id: iniJ
+    engineer_id: e5
+    start_week: "2025-W36"
+    duration_weeks: 13
+
+# Configuration
+config:
+  start_week: "2025-W01"
+  end_week: "2025-W52"

@@ -81,15 +81,46 @@ type InitiativesPage struct {
 }
 
 type App struct {
-	ctx context.Context
+	ctx         context.Context
+	dataFile    string
+	initiatives map[InitiativeID]Initiative
+	engineers   []Engineer
+	assignments []Assignment
+	weeks       []WeekISO
 }
 
-func NewApp() *App                         { return &App{} }
-func (a *App) Startup(ctx context.Context) { a.ctx = ctx }
+func NewApp() *App {
+	return &App{
+		dataFile: "data/staffing-plan.yaml",
+	}
+}
+
+func (a *App) Startup(ctx context.Context) {
+	a.ctx = ctx
+	// Load data from YAML file
+	initiatives, engineers, assignments, weeks, err := LoadDataFromYAML(a.dataFile)
+	if err != nil {
+		fmt.Printf("Error loading YAML data: %v\n", err)
+		// Fall back to hardcoded data if file not found
+		a.initiatives, a.engineers, a.assignments, a.weeks = a.getHardcodedData()
+	} else {
+		a.initiatives = initiatives
+		a.engineers = engineers
+		a.assignments = assignments
+		a.weeks = weeks
+		fmt.Printf("✅ Loaded data from %s: %d initiatives, %d engineers, %d assignments\n",
+			a.dataFile, len(initiatives), len(engineers), len(assignments))
+	}
+}
 
 // --- Data Source (shared by both views) ---
 
 func (a *App) getData() (map[InitiativeID]Initiative, []Engineer, []Assignment, []WeekISO) {
+	return a.initiatives, a.engineers, a.assignments, a.weeks
+}
+
+// getHardcodedData returns fallback hardcoded data
+func (a *App) getHardcodedData() (map[InitiativeID]Initiative, []Engineer, []Assignment, []WeekISO) {
 	initiatives := map[InitiativeID]Initiative{
 		"iniA": {ID: "iniA", Name: "Platform Migration", PlannedStart: "2025-01-06", PlannedEnd: "2025-03-14", HardDeadline: ptr("2025-03-21"), TotalStoryPts: 180},
 		"iniB": {ID: "iniB", Name: "Mobile App v2", PlannedStart: "2025-01-20", PlannedEnd: "2025-04-11", TotalStoryPts: 240},
