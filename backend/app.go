@@ -37,11 +37,17 @@ type Assignment struct {
 	DurationW    int
 }
 
+// --- View Models ---
+// Two complementary views:
+// 1. Engineer View: Shows each engineer's row with initiative assignments
+// 2. Initiative View: Shows each initiative's row with engineer allocations
+
+// Engineer View Models
 type Cell struct {
 	Week         WeekISO
-	Span         int
-	HasBar       bool
-	InitiativeID InitiativeID
+	Span         int          // How many weeks this cell spans
+	HasBar       bool         // Does this cell have an initiative bar?
+	InitiativeID InitiativeID // Which initiative (if HasBar=true)
 }
 
 type Row struct {
@@ -55,6 +61,25 @@ type SchedulePage struct {
 	Initiatives map[InitiativeID]Initiative
 }
 
+// Initiative View Models
+type InitiativeCell struct {
+	Week         WeekISO
+	Span         int          // How many weeks this cell spans
+	HasEngineers bool         // Are there engineers assigned?
+	EngineerIDs  []EngineerID // Which engineers (if HasEngineers=true)
+}
+
+type InitiativeRow struct {
+	Initiative Initiative
+	Cells      []InitiativeCell
+}
+
+type InitiativesPage struct {
+	Weeks     []WeekISO
+	Rows      []InitiativeRow
+	Engineers map[EngineerID]Engineer
+}
+
 type App struct {
 	ctx context.Context
 }
@@ -62,10 +87,9 @@ type App struct {
 func NewApp() *App                         { return &App{} }
 func (a *App) Startup(ctx context.Context) { a.ctx = ctx }
 
-// --- Public API exposed to frontend ---
+// --- Data Source (shared by both views) ---
 
-func (a *App) GetSchedule() (*SchedulePage, error) {
-	// Sample data spanning 52 weeks
+func (a *App) getData() (map[InitiativeID]Initiative, []Engineer, []Assignment, []WeekISO) {
 	initiatives := map[InitiativeID]Initiative{
 		"iniA": {ID: "iniA", Name: "Platform Migration", PlannedStart: "2025-01-06", PlannedEnd: "2025-03-14", HardDeadline: ptr("2025-03-21"), TotalStoryPts: 180},
 		"iniB": {ID: "iniB", Name: "Mobile App v2", PlannedStart: "2025-01-20", PlannedEnd: "2025-04-11", TotalStoryPts: 240},
@@ -126,8 +150,15 @@ func (a *App) GetSchedule() (*SchedulePage, error) {
 		{InitiativeID: "iniJ", EngineerID: "e4", StartWeek: "2025-W38", DurationW: 11},
 		{InitiativeID: "iniJ", EngineerID: "e5", StartWeek: "2025-W36", DurationW: 13},
 	}
-
 	weeks := WeeksBetween("2025-W01", "2025-W52")
+	return initiatives, engineers, assignments, weeks
+}
+
+// --- Public API exposed to frontend ---
+
+// GetSchedule returns the engineer-centric view
+func (a *App) GetSchedule() (*SchedulePage, error) {
+	initiatives, engineers, assignments, weeks := a.getData()
 
 	var rows []Row
 	for _, e := range engineers {
@@ -139,6 +170,28 @@ func (a *App) GetSchedule() (*SchedulePage, error) {
 		Weeks:       weeks,
 		Rows:        rows,
 		Initiatives: initiatives,
+	}, nil
+}
+
+// GetInitiativesView returns the initiative-centric view
+func (a *App) GetInitiativesView() (*InitiativesPage, error) {
+	initiatives, engineers, assignments, weeks := a.getData()
+	// Build engineer map
+	engMap := make(map[EngineerID]Engineer)
+	for _, e := range engineers {
+		engMap[e.ID] = e
+	}
+
+	var rows []InitiativeRow
+	for _, ini := range initiatives {
+		cells := buildInitiativeRowCells(ini.ID, weeks, assignments)
+		rows = append(rows, InitiativeRow{Initiative: ini, Cells: cells})
+	}
+
+	return &InitiativesPage{
+		Weeks:     weeks,
+		Rows:      rows,
+		Engineers: engMap,
 	}, nil
 }
 
@@ -196,6 +249,70 @@ func indexOf(xs []string, v string) int {
 		}
 	}
 	return -1
+}
+
+func buildInitiativeRowCells(initiativeID InitiativeID, weeks []WeekISO, assigns []Assignment) []InitiativeCell {
+	// Map each week to the engineers working on this initiative
+	slots := make(map[WeekISO][]EngineerID, len(weeks))
+	for _, w := range weeks {
+		slots[w] = []EngineerID{}
+	}
+	for _, a := range assigns {
+		if a.InitiativeID != initiativeID {
+			continue
+		}
+		startIdx := indexOf(weeks, a.StartWeek)
+		if startIdx < 0 {
+			continue
+		}
+		for i := 0; i < a.DurationW && startIdx+i < len(weeks); i++ {
+			w := weeks[startIdx+i]
+			slots[w] = append(slots[w], a.EngineerID)
+		}
+	}
+
+	var cells []InitiativeCell
+	for i := 0; i < len(weeks); {
+		w := weeks[i]
+		engIDs := slots[w]
+		if len(engIDs) == 0 {
+			cells = append(cells, InitiativeCell{Week: w, HasEngineers: false, Span: 1})
+			i++
+			continue
+		}
+		// Look ahead for consecutive weeks with same engineer set
+		span := 1
+		for i+span < len(weeks) {
+			next := weeks[i+span]
+			if !sameEngineerSet(slots[next], engIDs) {
+				break
+			}
+			span++
+		}
+		cells = append(cells, InitiativeCell{Week: w, HasEngineers: true, Span: span, EngineerIDs: engIDs})
+		i += span
+	}
+	return cells
+}
+
+func sameEngineerSet(a, b []EngineerID) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	if len(a) == 0 {
+		return true
+	}
+	// Simple check: assumes small lists
+	aMap := make(map[EngineerID]bool)
+	for _, id := range a {
+		aMap[id] = true
+	}
+	for _, id := range b {
+		if !aMap[id] {
+			return false
+		}
+	}
+	return true
 }
 
 func WeeksBetween(startISO, endISO string) []WeekISO {
