@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import "./App.css";
 import { GetSchedule } from "../wailsjs/go/backend/App";
+import { initiativeColors } from "./colors";
 
 type WeekISO = string;
 type InitiativeID = string;
@@ -53,23 +54,11 @@ export default function EngineersView() {
   const rows = data?.Rows ?? [];
   const initiatives = data?.Initiatives ?? {};
 
-  // Generate distinct colors for initiatives
+  // Map initiatives to colors
   const iniColors = useMemo(() => {
-    const colors = [
-      { bg: "#3b82f6", text: "#fff" }, // blue
-      { bg: "#10b981", text: "#fff" }, // green
-      { bg: "#f59e0b", text: "#fff" }, // amber
-      { bg: "#8b5cf6", text: "#fff" }, // violet
-      { bg: "#ec4899", text: "#fff" }, // pink
-      { bg: "#14b8a6", text: "#fff" }, // teal
-      { bg: "#f97316", text: "#fff" }, // orange
-      { bg: "#06b6d4", text: "#fff" }, // cyan
-      { bg: "#6366f1", text: "#fff" }, // indigo
-      { bg: "#84cc16", text: "#fff" }, // lime
-    ];
-    const map: Record<InitiativeID, typeof colors[0]> = {};
+    const map: Record<InitiativeID, typeof initiativeColors[0]> = {};
     Object.keys(initiatives).forEach((id, i) => {
-      map[id] = colors[i % colors.length];
+      map[id] = initiativeColors[i % initiativeColors.length];
     });
     return map;
   }, [initiatives]);
