@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import "./App.css";
 import { GetSchedule } from "../wailsjs/go/backend/App";
 import { initiativeColors } from "./colors";
+import InitiativesFilter from "./InitiativesFilter";
 
 type WeekISO = string;
 type InitiativeID = string;
@@ -45,6 +46,7 @@ type SchedulePage = {
 export default function EngineersView() {
   const [data, setData] = useState<SchedulePage | null>(null);
   const [openIni, setOpenIni] = useState<Initiative | null>(null);
+  const [selectedInitiatives, setSelectedInitiatives] = useState<Set<InitiativeID>>(new Set());
 
   useEffect(() => {
     GetSchedule().then(setData).catch(console.error);
@@ -53,6 +55,13 @@ export default function EngineersView() {
   const weeks = data?.Weeks ?? [];
   const rows = data?.Rows ?? [];
   const initiatives = data?.Initiatives ?? {};
+
+  // Initialize selected initiatives when data loads
+  useEffect(() => {
+    if (Object.keys(initiatives).length > 0 && selectedInitiatives.size === 0) {
+      setSelectedInitiatives(new Set(Object.keys(initiatives)));
+    }
+  }, [initiatives]);
 
   // Map initiatives to colors
   const iniColors = useMemo(() => {
@@ -63,9 +72,41 @@ export default function EngineersView() {
     return map;
   }, [initiatives]);
 
+  // Filter rows to only show engineers with selected initiatives
+  const filteredRows = useMemo(() => {
+    return rows.map((row) => ({
+      ...row,
+      Cells: row.Cells.filter((cell) => 
+        !cell.HasBar || selectedInitiatives.has(cell.InitiativeID)
+      ).map((cell) => {
+        // Keep the cell structure but only show bars for selected initiatives
+        if (cell.HasBar && !selectedInitiatives.has(cell.InitiativeID)) {
+          return { ...cell, HasBar: false };
+        }
+        return cell;
+      }),
+    })).filter((row) => 
+      // Only show engineers who have at least one selected initiative
+      row.Cells.some((cell) => cell.HasBar)
+    );
+  }, [rows, selectedInitiatives]);
+
+  const initiativesList = useMemo(() => 
+    Object.values(initiatives).sort((a, b) => a.Name.localeCompare(b.Name)),
+    [initiatives]
+  );
+
   return (
     <div className="wrap">
       <h2>Engineering Schedule</h2>
+      
+      <InitiativesFilter
+        initiatives={initiativesList}
+        colorMap={iniColors}
+        selectedIds={selectedInitiatives}
+        onSelectionChange={setSelectedInitiatives}
+      />
+
       <div className="table-wrap">
         <table className="schedule">
           <thead>
@@ -77,7 +118,7 @@ export default function EngineersView() {
             </tr>
           </thead>
           <tbody>
-            {rows.map((r) => (
+            {filteredRows.map((r) => (
               <tr key={r.Engineer.ID}>
                 <td className="frozen">
                   <div className="eng-name">{r.Engineer.Name}</div>

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import "./App.css";
 import { GetInitiativesView } from "../wailsjs/go/backend/App";
 import { initiativeColors } from "./colors";
+import InitiativesFilter from "./InitiativesFilter";
 
 type WeekISO = string;
 type InitiativeID = string;
@@ -46,6 +47,7 @@ type InitiativesPage = {
 export default function InitiativesView() {
   const [data, setData] = useState<InitiativesPage | null>(null);
   const [openInitiative, setOpenInitiative] = useState<Initiative | null>(null);
+  const [selectedInitiatives, setSelectedInitiatives] = useState<Set<InitiativeID>>(new Set());
 
   useEffect(() => {
     GetInitiativesView().then(setData).catch(console.error);
@@ -54,6 +56,18 @@ export default function InitiativesView() {
   const weeks = data?.Weeks ?? [];
   const rows = data?.Rows ?? [];
   const engineers = data?.Engineers ?? {};
+
+  // Initialize selected initiatives when data loads
+  const allInitiatives = useMemo(() => 
+    rows.map(r => r.Initiative).sort((a, b) => a.Name.localeCompare(b.Name)),
+    [rows]
+  );
+
+  useEffect(() => {
+    if (allInitiatives.length > 0 && selectedInitiatives.size === 0) {
+      setSelectedInitiatives(new Set(allInitiatives.map(i => i.ID)));
+    }
+  }, [allInitiatives]);
 
   // Map initiatives to colors
   const iniColors = useMemo(() => {
@@ -64,9 +78,22 @@ export default function InitiativesView() {
     return map;
   }, [rows]);
 
+  // Filter rows to only show selected initiatives
+  const filteredRows = useMemo(() => {
+    return rows.filter((row) => selectedInitiatives.has(row.Initiative.ID));
+  }, [rows, selectedInitiatives]);
+
   return (
     <div className="wrap">
       <h2>Initiatives Timeline</h2>
+      
+      <InitiativesFilter
+        initiatives={allInitiatives}
+        colorMap={iniColors}
+        selectedIds={selectedInitiatives}
+        onSelectionChange={setSelectedInitiatives}
+      />
+
       <div className="table-wrap">
         <table className="schedule">
           <thead>
@@ -78,7 +105,7 @@ export default function InitiativesView() {
             </tr>
           </thead>
           <tbody>
-            {rows.map((r) => (
+            {filteredRows.map((r) => (
               <tr key={r.Initiative.ID}>
                 <td className="frozen">
                   <div className="ini-name">{r.Initiative.Name}</div>
