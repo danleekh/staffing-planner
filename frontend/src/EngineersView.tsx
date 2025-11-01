@@ -96,6 +96,32 @@ export default function EngineersView() {
     [initiatives]
   );
 
+  // Calculate total capacity per week
+  const weeklyCapacity = useMemo(() => {
+    const capacityMap: Record<WeekISO, number> = {};
+    
+    weeks.forEach((week) => {
+      capacityMap[week] = 0;
+    });
+
+    filteredRows.forEach((row) => {
+      row.Cells.forEach((cell) => {
+        if (cell.HasBar) {
+          // Add capacity for this engineer for this week (and spanned weeks)
+          const weekIndex = weeks.indexOf(cell.Week);
+          for (let i = 0; i < cell.Span; i++) {
+            const targetWeek = weeks[weekIndex + i];
+            if (targetWeek) {
+              capacityMap[targetWeek] = (capacityMap[targetWeek] || 0) + row.Engineer.SPPerWeek;
+            }
+          }
+        }
+      });
+    });
+
+    return capacityMap;
+  }, [weeks, filteredRows]);
+
   return (
     <div className="wrap">
       <h2>Engineering Schedule</h2>
@@ -113,7 +139,12 @@ export default function EngineersView() {
             <tr>
               <th className="frozen">Engineer</th>
               {weeks.map((w) => (
-                <th key={w}>{w}</th>
+                <th key={w}>
+                  <div>{w}</div>
+                  <div style={{ fontSize: '0.85em', fontWeight: 'normal', marginTop: '4px' }}>
+                    {weeklyCapacity[w] || 0} SP
+                  </div>
+                </th>
               ))}
             </tr>
           </thead>
