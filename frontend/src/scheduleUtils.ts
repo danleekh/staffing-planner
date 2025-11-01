@@ -10,6 +10,12 @@ export interface CapacityRow<TCell extends CapacityCell = CapacityCell> {
   Cells: TCell[];
 }
 
+export interface WeeklyCapacityMetrics {
+  planned: Record<WeekISO, number>;
+  available: Record<WeekISO, number>;
+  total: Record<WeekISO, number>;
+}
+
 /**
  * Calculate total capacity per week from schedule rows
  * @param weeks - Array of week identifiers
@@ -45,4 +51,38 @@ export function calculateWeeklyCapacity<TCell extends CapacityCell>(
   });
 
   return capacityMap;
+}
+
+/**
+ * Calculate weekly capacity metrics including planned, total, and available capacity
+ * @param weeks - Array of week identifiers
+ * @param allRows - All rows (unfiltered) for calculating total capacity
+ * @param filteredRows - Filtered rows for calculating planned capacity
+ * @param getRowCapacity - Function to get the base capacity per week for a row
+ * @param getCellCapacity - Function to extract capacity from a cell when allocated
+ * @returns Object with planned, available, and total capacity per week
+ */
+export function calculateCapacityMetrics<TRow, TCell extends CapacityCell>(
+  weeks: WeekISO[],
+  allRows: TRow[],
+  filteredRows: CapacityRow<TCell>[],
+  getRowCapacity: (row: TRow) => number,
+  getCellCapacity: (cell: TCell) => number
+): WeeklyCapacityMetrics {
+  // Calculate total capacity (all engineers, all weeks)
+  const total: Record<WeekISO, number> = {};
+  weeks.forEach((week) => {
+    total[week] = allRows.reduce((sum, row) => sum + getRowCapacity(row), 0);
+  });
+
+  // Calculate planned capacity (allocated to selected initiatives)
+  const planned = calculateWeeklyCapacity(weeks, filteredRows, getCellCapacity);
+
+  // Calculate available capacity (total - planned)
+  const available: Record<WeekISO, number> = {};
+  weeks.forEach((week) => {
+    available[week] = total[week] - planned[week];
+  });
+
+  return { planned, available, total };
 }

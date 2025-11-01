@@ -4,7 +4,7 @@ import { GetInitiativesView } from "../wailsjs/go/backend/App";
 import { initiativeColors } from "./colors";
 import InitiativesFilter from "./InitiativesFilter";
 import ScheduleTable, { ScheduleRow } from "./ScheduleTable";
-import { calculateWeeklyCapacity } from "./scheduleUtils";
+import { calculateCapacityMetrics } from "./scheduleUtils";
 
 type WeekISO = string;
 type InitiativeID = string;
@@ -98,16 +98,45 @@ export default function InitiativesView() {
     }));
   }, [filteredRows]);
 
-  // Calculate total capacity per week
-  const weeklyCapacity = useMemo(() => {
-    return calculateWeeklyCapacity(weeks, filteredRows, (cell) => {
-      // Sum up capacity for all engineers on this initiative
-      return cell.EngineerIDs.reduce((sum, engineerId) => {
-        const engineer = engineers[engineerId];
-        return sum + (engineer?.SPPerWeek ?? 0);
-      }, 0);
-    });
-  }, [weeks, filteredRows, engineers]);
+  // Calculate capacity metrics (planned and available)
+  const capacityMetrics = useMemo(() => {
+    // Convert rows to a format that has base capacity per row
+    const allRowsWithCapacity = rows.map((row) => ({
+      ...row,
+      totalCapacity: row.Cells.reduce((sum, cell) => {
+        if (cell.HasEngineers) {
+          return sum + cell.EngineerIDs.reduce((eSum, eId) => {
+            return eSum + (engineers[eId]?.SPPerWeek ?? 0);
+          }, 0);
+        }
+        return sum;
+      }, 0)
+    }));
+
+    return calculateCapacityMetrics(
+      weeks,
+      rows, // All rows for total capacity
+      filteredRows, // Filtered rows for planned capacity  
+      (row) => {
+        // Sum all engineers' capacity for this initiative
+        return row.Cells.reduce((sum, cell) => {
+          if (cell.HasEngineers) {
+            return sum + cell.EngineerIDs.reduce((eSum, eId) => {
+              return eSum + (engineers[eId]?.SPPerWeek ?? 0);
+            }, 0);
+          }
+          return sum;
+        }, 0);
+      },
+      (cell) => {
+        // Sum up capacity for all engineers on this initiative cell
+        return cell.EngineerIDs.reduce((sum, engineerId) => {
+          const engineer = engineers[engineerId];
+          return sum + (engineer?.SPPerWeek ?? 0);
+        }, 0);
+      }
+    );
+  }, [weeks, rows, filteredRows, engineers]);
 
   return (
     <div className="wrap">
@@ -124,7 +153,7 @@ export default function InitiativesView() {
         weeks={weeks}
         rows={scheduleRows}
         frozenColumnHeader="Initiative"
-        weeklyCapacity={weeklyCapacity}
+        capacityMetrics={capacityMetrics}
         renderRowHeader={(initiative) => (
           <>
             <div className="ini-name">{initiative.Name}</div>

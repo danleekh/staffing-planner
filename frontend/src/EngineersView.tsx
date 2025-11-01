@@ -4,7 +4,7 @@ import { GetSchedule } from "../wailsjs/go/backend/App";
 import { initiativeColors } from "./colors";
 import InitiativesFilter from "./InitiativesFilter";
 import ScheduleTable, { ScheduleRow, ScheduleCell } from "./ScheduleTable";
-import { calculateWeeklyCapacity } from "./scheduleUtils";
+import { calculateCapacityMetrics } from "./scheduleUtils";
 
 type WeekISO = string;
 type InitiativeID = string;
@@ -111,14 +111,20 @@ export default function EngineersView() {
     [initiatives]
   );
 
-  // Calculate total capacity per week
-  const weeklyCapacity = useMemo(() => {
-    return calculateWeeklyCapacity(weeks, filteredRows, (cell) => {
-      // Find the engineer for this cell
-      const row = filteredRows.find(r => r.Cells.includes(cell));
-      return row?.Engineer.SPPerWeek ?? 0;
-    });
-  }, [weeks, filteredRows]);
+  // Calculate capacity metrics (planned and available)
+  const capacityMetrics = useMemo(() => {
+    return calculateCapacityMetrics(
+      weeks,
+      rows, // All rows for total capacity
+      filteredRows, // Filtered rows for planned capacity
+      (row) => row.Engineer.SPPerWeek, // Get capacity from row
+      (cell) => {
+        // Find the engineer for this cell to get their capacity
+        const row = filteredRows.find(r => r.Cells.includes(cell));
+        return row?.Engineer.SPPerWeek ?? 0;
+      }
+    );
+  }, [weeks, rows, filteredRows]);
 
   return (
     <div className="wrap">
@@ -135,7 +141,7 @@ export default function EngineersView() {
         weeks={weeks}
         rows={scheduleRows}
         frozenColumnHeader="Engineer"
-        weeklyCapacity={weeklyCapacity}
+        capacityMetrics={capacityMetrics}
         renderRowHeader={(engineer) => (
           <>
             <div className="eng-name">{engineer.Name}</div>

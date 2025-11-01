@@ -1,5 +1,6 @@
 import { ReactNode } from "react";
 import "./App.css";
+import { WeeklyCapacityMetrics } from "./scheduleUtils";
 
 type WeekISO = string;
 
@@ -20,6 +21,7 @@ export type ScheduleTableProps<TRowData = unknown, TCellData = unknown> = {
   rows: ScheduleRow<TRowData, TCellData>[];
   frozenColumnHeader: string;
   weeklyCapacity?: Record<WeekISO, number>;
+  capacityMetrics?: WeeklyCapacityMetrics;
   renderRowHeader: (rowData: TRowData) => ReactNode;
   renderBar: (rowData: TRowData, cellData: TCellData | undefined) => {
     style?: React.CSSProperties;
@@ -36,9 +38,13 @@ export default function ScheduleTable<TRowData = unknown, TCellData = unknown>({
   rows,
   frozenColumnHeader,
   weeklyCapacity,
+  capacityMetrics,
   renderRowHeader,
   renderBar,
 }: ScheduleTableProps<TRowData, TCellData>) {
+  // Use capacityMetrics if provided, otherwise fall back to weeklyCapacity
+  const metrics = capacityMetrics || (weeklyCapacity ? { planned: weeklyCapacity, available: {}, total: {} } : null);
+
   return (
     <div className="table-wrap">
       <table className="schedule">
@@ -48,9 +54,12 @@ export default function ScheduleTable<TRowData = unknown, TCellData = unknown>({
             {weeks.map((w) => (
               <th key={w}>
                 <div>{w}</div>
-                {weeklyCapacity && (
-                  <div style={{ fontSize: '0.85em', fontWeight: 'normal', marginTop: '4px' }}>
-                    {weeklyCapacity[w] || 0} SP
+                {metrics && (
+                  <div style={{ fontSize: '0.85em', fontWeight: 'normal', marginTop: '4px', lineHeight: '1.4' }}>
+                    <div>Planned: {metrics.planned[w] || 0} SP</div>
+                    {capacityMetrics && (
+                      <div>Available: {metrics.available[w] || 0} SP</div>
+                    )}
                   </div>
                 )}
               </th>
