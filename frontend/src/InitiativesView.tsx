@@ -4,6 +4,7 @@ import { GetInitiativesView } from "../wailsjs/go/backend/App";
 import { initiativeColors } from "./colors";
 import InitiativesFilter from "./InitiativesFilter";
 import ScheduleTable, { ScheduleRow } from "./ScheduleTable";
+import { calculateWeeklyCapacity } from "./scheduleUtils";
 
 type WeekISO = string;
 type InitiativeID = string;
@@ -97,6 +98,17 @@ export default function InitiativesView() {
     }));
   }, [filteredRows]);
 
+  // Calculate total capacity per week
+  const weeklyCapacity = useMemo(() => {
+    return calculateWeeklyCapacity(weeks, filteredRows, (cell) => {
+      // Sum up capacity for all engineers on this initiative
+      return cell.EngineerIDs.reduce((sum, engineerId) => {
+        const engineer = engineers[engineerId];
+        return sum + (engineer?.SPPerWeek ?? 0);
+      }, 0);
+    });
+  }, [weeks, filteredRows, engineers]);
+
   return (
     <div className="wrap">
       <h2>Initiatives Timeline</h2>
@@ -112,6 +124,7 @@ export default function InitiativesView() {
         weeks={weeks}
         rows={scheduleRows}
         frozenColumnHeader="Initiative"
+        weeklyCapacity={weeklyCapacity}
         renderRowHeader={(initiative) => (
           <>
             <div className="ini-name">{initiative.Name}</div>

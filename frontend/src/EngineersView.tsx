@@ -4,6 +4,7 @@ import { GetSchedule } from "../wailsjs/go/backend/App";
 import { initiativeColors } from "./colors";
 import InitiativesFilter from "./InitiativesFilter";
 import ScheduleTable, { ScheduleRow, ScheduleCell } from "./ScheduleTable";
+import { calculateWeeklyCapacity } from "./scheduleUtils";
 
 type WeekISO = string;
 type InitiativeID = string;
@@ -112,28 +113,11 @@ export default function EngineersView() {
 
   // Calculate total capacity per week
   const weeklyCapacity = useMemo(() => {
-    const capacityMap: Record<WeekISO, number> = {};
-    
-    weeks.forEach((week) => {
-      capacityMap[week] = 0;
+    return calculateWeeklyCapacity(weeks, filteredRows, (cell) => {
+      // Find the engineer for this cell
+      const row = filteredRows.find(r => r.Cells.includes(cell));
+      return row?.Engineer.SPPerWeek ?? 0;
     });
-
-    filteredRows.forEach((row) => {
-      row.Cells.forEach((cell) => {
-        if (cell.HasBar) {
-          // Add capacity for this engineer for this week (and spanned weeks)
-          const weekIndex = weeks.indexOf(cell.Week);
-          for (let i = 0; i < cell.Span; i++) {
-            const targetWeek = weeks[weekIndex + i];
-            if (targetWeek) {
-              capacityMap[targetWeek] = (capacityMap[targetWeek] || 0) + row.Engineer.SPPerWeek;
-            }
-          }
-        }
-      });
-    });
-
-    return capacityMap;
   }, [weeks, filteredRows]);
 
   return (
