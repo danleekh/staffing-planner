@@ -65,22 +65,69 @@ func (a *App) Startup(ctx context.Context) { a.ctx = ctx }
 // --- Public API exposed to frontend ---
 
 func (a *App) GetSchedule() (*SchedulePage, error) {
-	// Sample data; replace with your real source
+	// Sample data spanning 52 weeks
 	initiatives := map[InitiativeID]Initiative{
-		"iniA": {ID: "iniA", Name: "Initiative A", PlannedStart: "2025-01-06", PlannedEnd: "2025-03-07", HardDeadline: ptr("2025-03-07"), TotalStoryPts: 120},
-		"iniB": {ID: "iniB", Name: "Initiative B", PlannedStart: "2025-01-20", PlannedEnd: "2025-02-28", TotalStoryPts: 80},
+		"iniA": {ID: "iniA", Name: "Platform Migration", PlannedStart: "2025-01-06", PlannedEnd: "2025-03-14", HardDeadline: ptr("2025-03-21"), TotalStoryPts: 180},
+		"iniB": {ID: "iniB", Name: "Mobile App v2", PlannedStart: "2025-01-20", PlannedEnd: "2025-04-11", TotalStoryPts: 240},
+		"iniC": {ID: "iniC", Name: "API Refactor", PlannedStart: "2025-02-10", PlannedEnd: "2025-04-04", TotalStoryPts: 160},
+		"iniD": {ID: "iniD", Name: "Analytics Dashboard", PlannedStart: "2025-03-17", PlannedEnd: "2025-06-06", HardDeadline: ptr("2025-06-13"), TotalStoryPts: 200},
+		"iniE": {ID: "iniE", Name: "Security Audit", PlannedStart: "2025-04-14", PlannedEnd: "2025-06-27", TotalStoryPts: 140},
+		"iniF": {ID: "iniF", Name: "Performance Optimization", PlannedStart: "2025-05-12", PlannedEnd: "2025-08-01", TotalStoryPts: 220},
+		"iniG": {ID: "iniG", Name: "User Onboarding Flow", PlannedStart: "2025-07-07", PlannedEnd: "2025-09-19", TotalStoryPts: 180},
+		"iniH": {ID: "iniH", Name: "Payment Integration", PlannedStart: "2025-08-04", PlannedEnd: "2025-10-17", HardDeadline: ptr("2025-10-24"), TotalStoryPts: 260},
+		"iniI": {ID: "iniI", Name: "ML Recommendations", PlannedStart: "2025-09-15", PlannedEnd: "2025-12-05", TotalStoryPts: 300},
+		"iniJ": {ID: "iniJ", Name: "Infrastructure Upgrade", PlannedStart: "2025-10-13", PlannedEnd: "2025-12-26", TotalStoryPts: 160},
 	}
 	engineers := []Engineer{
-		{ID: "e1", Name: "Alice", CapacityName: "Senior", SPPerWeek: 25, Competencies: []string{"FE", "API"}},
-		{ID: "e2", Name: "Bob", CapacityName: "Mid", SPPerWeek: 20, Competencies: []string{"API", "Data"}},
+		{ID: "e1", Name: "Alice Chen", CapacityName: "Senior", SPPerWeek: 25, Competencies: []string{"FE", "API"}},
+		{ID: "e2", Name: "Bob Kumar", CapacityName: "Mid", SPPerWeek: 20, Competencies: []string{"API", "Data"}},
+		{ID: "e3", Name: "Carol Davis", CapacityName: "Senior", SPPerWeek: 25, Competencies: []string{"FE", "Mobile"}},
+		{ID: "e4", Name: "David Park", CapacityName: "Junior", SPPerWeek: 15, Competencies: []string{"API", "Testing"}},
+		{ID: "e5", Name: "Emma Wilson", CapacityName: "Senior", SPPerWeek: 25, Competencies: []string{"Data", "ML"}},
 	}
 	assignments := []Assignment{
-		{InitiativeID: "iniA", EngineerID: "e1", StartWeek: "2025-W02", DurationW: 4},
-		{InitiativeID: "iniB", EngineerID: "e1", StartWeek: "2025-W06", DurationW: 2},
-		{InitiativeID: "iniB", EngineerID: "e2", StartWeek: "2025-W03", DurationW: 3},
+		// Platform Migration (iniA)
+		{InitiativeID: "iniA", EngineerID: "e1", StartWeek: "2025-W02", DurationW: 10},
+		{InitiativeID: "iniA", EngineerID: "e4", StartWeek: "2025-W02", DurationW: 10},
+
+		// Mobile App v2 (iniB)
+		{InitiativeID: "iniB", EngineerID: "e3", StartWeek: "2025-W04", DurationW: 12},
+		{InitiativeID: "iniB", EngineerID: "e1", StartWeek: "2025-W12", DurationW: 4},
+
+		// API Refactor (iniC)
+		{InitiativeID: "iniC", EngineerID: "e2", StartWeek: "2025-W07", DurationW: 8},
+		{InitiativeID: "iniC", EngineerID: "e4", StartWeek: "2025-W12", DurationW: 3},
+
+		// Analytics Dashboard (iniD)
+		{InitiativeID: "iniD", EngineerID: "e5", StartWeek: "2025-W12", DurationW: 12},
+		{InitiativeID: "iniD", EngineerID: "e1", StartWeek: "2025-W16", DurationW: 8},
+
+		// Security Audit (iniE)
+		{InitiativeID: "iniE", EngineerID: "e2", StartWeek: "2025-W16", DurationW: 11},
+		{InitiativeID: "iniE", EngineerID: "e4", StartWeek: "2025-W16", DurationW: 11},
+
+		// Performance Optimization (iniF)
+		{InitiativeID: "iniF", EngineerID: "e3", StartWeek: "2025-W20", DurationW: 12},
+		{InitiativeID: "iniF", EngineerID: "e1", StartWeek: "2025-W24", DurationW: 8},
+
+		// User Onboarding Flow (iniG)
+		{InitiativeID: "iniG", EngineerID: "e2", StartWeek: "2025-W28", DurationW: 10},
+		{InitiativeID: "iniG", EngineerID: "e4", StartWeek: "2025-W28", DurationW: 10},
+
+		// Payment Integration (iniH)
+		{InitiativeID: "iniH", EngineerID: "e1", StartWeek: "2025-W32", DurationW: 11},
+		{InitiativeID: "iniH", EngineerID: "e3", StartWeek: "2025-W32", DurationW: 11},
+
+		// ML Recommendations (iniI)
+		{InitiativeID: "iniI", EngineerID: "e5", StartWeek: "2025-W24", DurationW: 12},
+		{InitiativeID: "iniI", EngineerID: "e2", StartWeek: "2025-W38", DurationW: 8},
+
+		// Infrastructure Upgrade (iniJ)
+		{InitiativeID: "iniJ", EngineerID: "e4", StartWeek: "2025-W38", DurationW: 11},
+		{InitiativeID: "iniJ", EngineerID: "e5", StartWeek: "2025-W36", DurationW: 13},
 	}
 
-	weeks := WeeksBetween("2025-W02", "2025-W10")
+	weeks := WeeksBetween("2025-W01", "2025-W52")
 
 	var rows []Row
 	for _, e := range engineers {
