@@ -122,6 +122,30 @@ export default function InitiativesView() {
     return filtered;
   }, [rows, selectedInitiatives]);
 
+  // Calculate allocated capacity for each initiative
+  const initiativeCapacity = useMemo(() => {
+    const capacityMap: Record<InitiativeID, number> = {};
+    
+    rows.forEach((row) => {
+      let totalAllocated = 0;
+      row.Cells.forEach((cell) => {
+        if (cell.HasEngineers) {
+          cell.EngineerIDs.forEach((eId) => {
+            const engineer = engineers[eId];
+            if (engineer) {
+              // Each week span contributes engineer's SPPerWeek
+              totalAllocated += engineer.SPPerWeek * cell.Span;
+            }
+          });
+        }
+      });
+      capacityMap[row.Initiative.ID] = totalAllocated;
+    });
+    
+    console.log('💪 InitiativesView: Initiative capacities:', capacityMap);
+    return capacityMap;
+  }, [rows, engineers]);
+
   // Convert to generic schedule table format
   const scheduleRows: ScheduleRow<Initiative, InitiativeCell>[] = useMemo(() => {
     const schedule = filteredRows.map((row) => ({
@@ -195,31 +219,57 @@ export default function InitiativesView() {
         rows={scheduleRows}
         frozenColumnHeader="Initiative"
         capacityMetrics={capacityMetrics}
-        renderRowHeader={(initiative) => (
-          <>
-            <div className="ini-name">{initiative.Name}</div>
-            <div className="ini-meta">
-              {initiative.TotalStoryPts} SP
-              {initiative.HardDeadline && " • 🔴 Deadline"}
-            </div>
-          </>
-        )}
+        renderRowHeader={(initiative) => {
+          const allocated = initiativeCapacity[initiative.ID] || 0;
+          const required = initiative.TotalStoryPts;
+          const percentage = required > 0 ? Math.round((allocated / required) * 100) : 0;
+          const isOverAllocated = allocated > required;
+          const isUnderAllocated = allocated < required;
+          
+          return (
+            <>
+              <div className="ini-name">{initiative.Name}</div>
+              <div className="ini-meta">
+                <div>
+                  {allocated} / {required} SP ({percentage}%)
+                  {isOverAllocated && " 🔴"}
+                  {isUnderAllocated && " ⚠️"}
+                </div>
+                {initiative.HardDeadline && <div>🔴 Deadline: {initiative.HardDeadline}</div>}
+              </div>
+            </>
+          );
+        }}
         renderBar={(initiative, cellData) => {
           const cell = cellData!;
-          const engineerCount = cell.EngineerIDs.length;
+          
+          // Calculate total capacity for this cell (per week)
+          const totalCapacity = cell.EngineerIDs.reduce((sum, eId) => {
+            const engineer = engineers[eId];
+            return sum + (engineer?.SPPerWeek ?? 0);
+          }, 0);
+          
+          // Build engineer details for tooltip
+          const engineerDetails = cell.EngineerIDs.map((eId) => {
+            const engineer = engineers[eId];
+            return engineer ? `${engineer.Name}: ${engineer.SPPerWeek} SP/week` : '';
+          }).filter(Boolean);
+          
           return {
             style: {
-              background: iniColors[initiative.ID]?.bg,
-              color: iniColors[initiative.ID]?.text,
+              borderBottomColor: iniColors[initiative.ID]?.bg,
             },
-            label: `${engineerCount} engineer${engineerCount !== 1 ? "s" : ""}`,
+            label: `${totalCapacity} SP`,
             tooltip: (
               <>
                 <strong>{initiative.Name}</strong>
                 <br />
-                {engineerCount} engineer{engineerCount !== 1 ? "s" : ""}:
+                <strong>Total: {totalCapacity} SP/week</strong>
                 <br />
-                {cell.EngineerIDs.map((eID) => engineers[eID]?.Name).join(", ")}
+                <br />
+                {engineerDetails.map((detail, idx) => (
+                  <div key={idx}>{detail}</div>
+                ))}
               </>
             ),
             onClick: () => setOpenInitiative(initiative),
