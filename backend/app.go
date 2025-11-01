@@ -108,6 +108,7 @@ func (a *App) getData() (map[InitiativeID]Initiative, []Engineer, []Assignment, 
 		{ID: "e3", Name: "Carol Davis", CapacityName: "Senior", SPPerWeek: 25, Competencies: []string{"FE", "Mobile"}},
 		{ID: "e4", Name: "David Park", CapacityName: "Junior", SPPerWeek: 15, Competencies: []string{"API", "Testing"}},
 		{ID: "e5", Name: "Emma Wilson", CapacityName: "Senior", SPPerWeek: 25, Competencies: []string{"Data", "ML"}},
+		{ID: "e6", Name: "Ashok Patel", CapacityName: "Mid", SPPerWeek: 20, Competencies: []string{"API", "Performance"}},
 	}
 	assignments := []Assignment{
 		// Platform Migration (iniA)
@@ -133,6 +134,7 @@ func (a *App) getData() (map[InitiativeID]Initiative, []Engineer, []Assignment, 
 		// Performance Optimization (iniF)
 		{InitiativeID: "iniF", EngineerID: "e3", StartWeek: "2025-W20", DurationW: 12},
 		{InitiativeID: "iniF", EngineerID: "e1", StartWeek: "2025-W24", DurationW: 8},
+		{InitiativeID: "iniF", EngineerID: "e6", StartWeek: "2025-W22", DurationW: 4},
 
 		// User Onboarding Flow (iniG)
 		{InitiativeID: "iniG", EngineerID: "e2", StartWeek: "2025-W28", DurationW: 10},
