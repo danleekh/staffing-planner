@@ -243,11 +243,26 @@ export default function InitiativesView() {
         renderBar={(initiative, cellData) => {
           const cell = cellData!;
           
-          // Calculate total capacity for this cell (per week)
-          const totalCapacity = cell.EngineerIDs.reduce((sum, eId) => {
+          // Calculate capacity per week
+          const capacityPerWeek = cell.EngineerIDs.reduce((sum, eId) => {
             const engineer = engineers[eId];
             return sum + (engineer?.SPPerWeek ?? 0);
           }, 0);
+          
+          // Calculate total capacity for the entire span
+          const totalCapacity = capacityPerWeek * cell.Span;
+          
+          // Build label: show total capacity with per-week breakdown below
+          const label = (
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px' }}>
+              <div style={{ fontSize: '18px', fontWeight: '700' }}>{totalCapacity} SP</div>
+              {cell.Span > 1 && (
+                <div style={{ fontSize: '11px', fontWeight: '500', opacity: 0.7 }}>
+                  {capacityPerWeek} SP/wk
+                </div>
+              )}
+            </div>
+          );
           
           // Build engineer details for tooltip
           const engineerDetails = cell.EngineerIDs.map((eId) => {
@@ -259,12 +274,12 @@ export default function InitiativesView() {
             style: {
               borderBottomColor: iniColors[initiative.ID]?.bg,
             },
-            label: `${totalCapacity} SP`,
+            label,
             tooltip: (
               <>
                 <strong>{initiative.Name}</strong>
                 <br />
-                <strong>Total: {totalCapacity} SP/week</strong>
+                <strong>Total: {totalCapacity} SP ({capacityPerWeek} SP/week × {cell.Span} {cell.Span === 1 ? 'week' : 'weeks'})</strong>
                 <br />
                 <br />
                 {engineerDetails.map((detail, idx) => (
