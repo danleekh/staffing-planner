@@ -276,7 +276,7 @@ func buildInitiativeRowCells(initiativeID InitiativeID, weeks []WeekISO, assigns
 		w := weeks[i]
 		engIDs := slots[w]
 		if len(engIDs) == 0 {
-			cells = append(cells, InitiativeCell{Week: w, HasEngineers: false, Span: 1})
+			cells = append(cells, InitiativeCell{Week: w, HasEngineers: false, Span: 1, EngineerIDs: []EngineerID{}})
 			i++
 			continue
 		}

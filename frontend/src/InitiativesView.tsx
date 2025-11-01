@@ -31,6 +31,7 @@ type Engineer = {
 type InitiativeCell = {
   Week: WeekISO;
   Span: number;
+  HasBar: boolean;
   HasEngineers: boolean;
   EngineerIDs: EngineerID[];
 };
@@ -52,7 +53,30 @@ export default function InitiativesView() {
   const [selectedInitiatives, setSelectedInitiatives] = useState<Set<InitiativeID>>(new Set());
 
   useEffect(() => {
-    GetInitiativesView().then(setData).catch(console.error);
+    console.log('🔍 InitiativesView: Fetching data...');
+    GetInitiativesView().then((data) => {
+      console.log('✅ InitiativesView: Raw data received:', data);
+      console.log('  - Weeks:', data.Weeks?.length);
+      console.log('  - Rows:', data.Rows?.length);
+      console.log('  - Engineers:', Object.keys(data.Engineers || {}).length);
+      
+      // Transform backend data to add HasBar field based on HasEngineers
+      const transformedData = {
+        ...data,
+        Rows: data.Rows.map(row => ({
+          ...row,
+          Cells: row.Cells.map(cell => ({
+            ...cell,
+            HasBar: cell.HasEngineers,
+            EngineerIDs: cell.EngineerIDs || [], // Ensure EngineerIDs is always an array
+          })),
+        })),
+      };
+      console.log('🔄 InitiativesView: Transformed data:', transformedData);
+      setData(transformedData);
+    }).catch((error) => {
+      console.error('❌ InitiativesView: Error fetching data:', error);
+    });
   }, []);
 
   const weeks = data?.Weeks ?? [];
@@ -60,14 +84,21 @@ export default function InitiativesView() {
   const engineers = data?.Engineers ?? {};
 
   // Initialize selected initiatives when data loads
-  const allInitiatives = useMemo(() => 
-    rows.map(r => r.Initiative).sort((a, b) => a.Name.localeCompare(b.Name)),
-    [rows]
-  );
+  const allInitiatives = useMemo(() => {
+    const initiatives = rows.map(r => r.Initiative).sort((a, b) => a.Name.localeCompare(b.Name));
+    console.log('📋 InitiativesView: All initiatives:', initiatives.length, initiatives);
+    return initiatives;
+  }, [rows]);
 
   useEffect(() => {
+    console.log('🎯 InitiativesView: Selected initiatives check:', {
+      allInitiativesCount: allInitiatives.length,
+      selectedCount: selectedInitiatives.size
+    });
     if (allInitiatives.length > 0 && selectedInitiatives.size === 0) {
-      setSelectedInitiatives(new Set(allInitiatives.map(i => i.ID)));
+      const newSelection = new Set(allInitiatives.map(i => i.ID));
+      console.log('✨ InitiativesView: Setting initial selection:', newSelection);
+      setSelectedInitiatives(newSelection);
     }
   }, [allInitiatives]);
 
@@ -82,20 +113,28 @@ export default function InitiativesView() {
 
   // Filter rows to only show selected initiatives
   const filteredRows = useMemo(() => {
-    return rows.filter((row) => selectedInitiatives.has(row.Initiative.ID));
+    const filtered = rows.filter((row) => selectedInitiatives.has(row.Initiative.ID));
+    console.log('🔎 InitiativesView: Filtered rows:', {
+      totalRows: rows.length,
+      filteredRows: filtered.length,
+      selectedInitiatives: Array.from(selectedInitiatives)
+    });
+    return filtered;
   }, [rows, selectedInitiatives]);
 
   // Convert to generic schedule table format
   const scheduleRows: ScheduleRow<Initiative, InitiativeCell>[] = useMemo(() => {
-    return filteredRows.map((row) => ({
+    const schedule = filteredRows.map((row) => ({
       RowData: row.Initiative,
-      Cells: row.Cells.map((cell) => ({
+      Cells: row.Cells.map(cell => ({
         Week: cell.Week,
         Span: cell.Span,
-        HasBar: cell.HasEngineers,
+        HasBar: cell.HasBar,
         Data: cell,
       })),
     }));
+    console.log('📅 InitiativesView: Schedule rows:', schedule.length, schedule);
+    return schedule;
   }, [filteredRows]);
 
   // Calculate capacity metrics (planned and available)
@@ -113,29 +152,31 @@ export default function InitiativesView() {
       }, 0)
     }));
 
-    return calculateCapacityMetrics(
+    const metrics = calculateCapacityMetrics(
       weeks,
       rows, // All rows for total capacity
       filteredRows, // Filtered rows for planned capacity  
-      (row) => {
+      (row: InitiativeRow) => {
         // Sum all engineers' capacity for this initiative
         return row.Cells.reduce((sum, cell) => {
           if (cell.HasEngineers) {
-            return sum + cell.EngineerIDs.reduce((eSum, eId) => {
+            return sum + cell.EngineerIDs.reduce((eSum: number, eId: string) => {
               return eSum + (engineers[eId]?.SPPerWeek ?? 0);
             }, 0);
           }
           return sum;
         }, 0);
       },
-      (cell) => {
+      (cell: InitiativeCell) => {
         // Sum up capacity for all engineers on this initiative cell
-        return cell.EngineerIDs.reduce((sum, engineerId) => {
+        return (cell.EngineerIDs || []).reduce((sum: number, engineerId: string) => {
           const engineer = engineers[engineerId];
           return sum + (engineer?.SPPerWeek ?? 0);
         }, 0);
       }
     );
+    console.log('📊 InitiativesView: Capacity metrics:', metrics);
+    return metrics;
   }, [weeks, rows, filteredRows, engineers]);
 
   return (
