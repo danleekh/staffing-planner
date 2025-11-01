@@ -3,6 +3,7 @@ import "./App.css";
 import { GetInitiativesView } from "../wailsjs/go/backend/App";
 import { initiativeColors } from "./colors";
 import InitiativesFilter from "./InitiativesFilter";
+import ScheduleTable, { ScheduleRow } from "./ScheduleTable";
 
 type WeekISO = string;
 type InitiativeID = string;
@@ -83,6 +84,19 @@ export default function InitiativesView() {
     return rows.filter((row) => selectedInitiatives.has(row.Initiative.ID));
   }, [rows, selectedInitiatives]);
 
+  // Convert to generic schedule table format
+  const scheduleRows: ScheduleRow<Initiative, InitiativeCell>[] = useMemo(() => {
+    return filteredRows.map((row) => ({
+      RowData: row.Initiative,
+      Cells: row.Cells.map((cell) => ({
+        Week: cell.Week,
+        Span: cell.Span,
+        HasBar: cell.HasEngineers,
+        Data: cell,
+      })),
+    }));
+  }, [filteredRows]);
+
   return (
     <div className="wrap">
       <h2>Initiatives Timeline</h2>
@@ -94,60 +108,43 @@ export default function InitiativesView() {
         onSelectionChange={setSelectedInitiatives}
       />
 
-      <div className="table-wrap">
-        <table className="schedule">
-          <thead>
-            <tr>
-              <th className="frozen">Initiative</th>
-              {weeks.map((w) => (
-                <th key={w}>{w}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {filteredRows.map((r) => (
-              <tr key={r.Initiative.ID}>
-                <td className="frozen">
-                  <div className="ini-name">{r.Initiative.Name}</div>
-                  <div className="ini-meta">
-                    {r.Initiative.TotalStoryPts} SP
-                    {r.Initiative.HardDeadline && " • 🔴 Deadline"}
-                  </div>
-                </td>
-
-                {r.Cells.map((c, idx) =>
-                  c.HasEngineers ? (
-                    <td key={`${c.Week}-${idx}`} className="bar-cell" colSpan={c.Span}>
-                      <button
-                        className="bar initiative-bar"
-                        style={{
-                          background: iniColors[r.Initiative.ID]?.bg,
-                          color: iniColors[r.Initiative.ID]?.text,
-                        }}
-                        onClick={() => setOpenInitiative(r.Initiative)}
-                        aria-label={`Open ${r.Initiative.Name}`}
-                      >
-                        <span className="bar-label">
-                          {c.EngineerIDs.length} engineer{c.EngineerIDs.length !== 1 ? "s" : ""}
-                        </span>
-                        <span className="tooltip">
-                          <strong>{r.Initiative.Name}</strong>
-                          <br />
-                          {c.EngineerIDs.length} engineer{c.EngineerIDs.length !== 1 ? "s" : ""}:
-                          <br />
-                          {c.EngineerIDs.map((eID) => engineers[eID]?.Name).join(", ")}
-                        </span>
-                      </button>
-                    </td>
-                  ) : (
-                    <td key={`${c.Week}-${idx}`} />
-                  )
-                )}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <ScheduleTable
+        weeks={weeks}
+        rows={scheduleRows}
+        frozenColumnHeader="Initiative"
+        renderRowHeader={(initiative) => (
+          <>
+            <div className="ini-name">{initiative.Name}</div>
+            <div className="ini-meta">
+              {initiative.TotalStoryPts} SP
+              {initiative.HardDeadline && " • 🔴 Deadline"}
+            </div>
+          </>
+        )}
+        renderBar={(initiative, cellData) => {
+          const cell = cellData!;
+          const engineerCount = cell.EngineerIDs.length;
+          return {
+            style: {
+              background: iniColors[initiative.ID]?.bg,
+              color: iniColors[initiative.ID]?.text,
+            },
+            label: `${engineerCount} engineer${engineerCount !== 1 ? "s" : ""}`,
+            tooltip: (
+              <>
+                <strong>{initiative.Name}</strong>
+                <br />
+                {engineerCount} engineer{engineerCount !== 1 ? "s" : ""}:
+                <br />
+                {cell.EngineerIDs.map((eID) => engineers[eID]?.Name).join(", ")}
+              </>
+            ),
+            onClick: () => setOpenInitiative(initiative),
+            ariaLabel: `Open ${initiative.Name}`,
+            className: "initiative-bar",
+          };
+        }}
+      />
 
       <dialog id="dlg" open={!!openInitiative} onClose={() => setOpenInitiative(null)}>
         {openInitiative && (
