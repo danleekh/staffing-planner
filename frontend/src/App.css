@@ -24,7 +24,13 @@
     border-color: #2c3e50;
 }
 .wrap { padding: 16px; font: 13px/1.4 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
-.table-wrap { overflow: auto; border: 2px solid #ccc; border-radius: 8px; background: #fff; }
+.table-wrap { 
+    overflow: auto; 
+    border: 2px solid #ccc; 
+    border-radius: 8px; 
+    background: #fff; 
+    max-height: calc(100vh - 200px);
+}
 .schedule { border-collapse: separate; border-spacing: 0; width: 100%; }
 th, td { border-right: 1px solid #ddd; border-bottom: 1px solid #ddd; padding: 8px 10px; white-space: nowrap; }
 thead th { 
