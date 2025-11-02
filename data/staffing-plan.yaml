@@ -230,5 +230,5 @@ assignments:
 
 # Configuration
 config:
-  start_week: "2025-W01"
-  end_week: "2025-W52"
+  start_week: "2025-W01"  # January 2025
+  end_week: "2026-W52"    # December 2026

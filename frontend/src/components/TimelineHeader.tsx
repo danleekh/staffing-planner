@@ -33,23 +33,37 @@ export default function TimelineHeader({ weeks }: TimelineHeaderProps) {
   return (
     <thead>
       <tr>
-        {weeks.map((week) => (
-          <th key={week}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-              <div style={{ fontWeight: 600, fontSize: '13px' }}>
-                {week.replace("2025-", "")}
+        {weeks.map((week) => {
+          const match = week.match(/(\d{4})-W(\d{2})/);
+          const year = match ? match[1] : '';
+          const weekNum = match ? `W${match[2]}` : week;
+          
+          return (
+            <th key={week}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '1px' }}>
+                <div style={{ fontWeight: 600, fontSize: '13px' }}>
+                  {weekNum}
+                </div>
+                <div style={{ 
+                  fontWeight: 400, 
+                  fontSize: '9px', 
+                  opacity: 0.5,
+                  lineHeight: 1,
+                }}>
+                  {year}
+                </div>
+                <div style={{ 
+                  fontWeight: 400, 
+                  fontSize: '10px', 
+                  opacity: 0.6,
+                  lineHeight: 1,
+                }}>
+                  {getMondayFromISOWeek(week)}
+                </div>
               </div>
-              <div style={{ 
-                fontWeight: 400, 
-                fontSize: '10px', 
-                opacity: 0.6,
-                lineHeight: 1,
-              }}>
-                {getMondayFromISOWeek(week)}
-              </div>
-            </div>
-          </th>
-        ))}
+            </th>
+          );
+        })}
       </tr>
     </thead>
   );
