@@ -71,6 +71,22 @@ thead .frozen {
     padding: 0; 
     position: relative;
 }
+.blank-span {
+    background: linear-gradient(135deg, rgba(44,62,80,0.03) 0%, rgba(44,62,80,0.01) 100%);
+    padding: 0;
+}
+.blank-placeholder {
+    display: block;
+    min-height: 28px;
+    opacity: 0;
+}
+.blank-label {
+    display: block;
+    padding: 8px 12px;
+    font-weight: 600;
+    color: #95a5a6;
+    text-align: center;
+}
 .bar {
     display: block; width: 100%;
     padding: 8px 12px; text-align: left; border: 0; cursor: pointer;

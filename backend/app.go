@@ -677,8 +677,16 @@ func buildRowCells(engineerID EngineerID, weeks []WeekISO, assigns []EngineerAss
 		bars := weekBars[w]
 
 		if len(bars) == 0 {
-			cells = append(cells, Cell{Week: w, HasBar: false, Span: 1})
-			i++
+			span := 1
+			for i+span < len(weeks) {
+				next := weeks[i+span]
+				if len(weekBars[next]) != 0 {
+					break
+				}
+				span++
+			}
+			cells = append(cells, Cell{Week: w, HasBar: false, Span: span})
+			i += span
 			continue
 		}
 
@@ -773,14 +781,22 @@ func buildInitiativeRowCells(initiativeID InitiativeID, weeks []WeekISO, assigns
 		w := weeks[i]
 		alloc := slots[w]
 		if len(alloc.engineerIDs) == 0 {
+			span := 1
+			for i+span < len(weeks) {
+				next := weeks[i+span]
+				if len(slots[next].engineerIDs) != 0 {
+					break
+				}
+				span++
+			}
 			cells = append(cells, InitiativeCell{
 				Week:         w,
 				HasEngineers: false,
-				Span:         1,
+				Span:         span,
 				EngineerIDs:  []EngineerID{},
 				Allocations:  make(map[EngineerID]float64),
 			})
-			i++
+			i += span
 			continue
 		}
 		// Look ahead for consecutive weeks with same engineer set and allocations

@@ -5,16 +5,25 @@ import SpanCell from "./components/SpanCell";
 
 type WeekISO = string;
 
-export type ScheduleCell<TData = unknown> = {
+export type ScheduleCell<TData = unknown, TRowData = unknown> = {
   Week: WeekISO;
   Span: number;
   HasBar: boolean;
   Data?: TData;
+  render?: (args: {
+    rowData: TRowData;
+    cellData: TData | undefined;
+    week: WeekISO;
+    span: number;
+    hasBar: boolean;
+    defaultBlank: () => ReactNode;
+  }) => ReactNode;
+  blankRender?: () => ReactNode;
 };
 
 export type ScheduleRow<TRowData = unknown, TCellData = unknown> = {
   RowData: TRowData;
-  Cells: ScheduleCell<TCellData>[];
+  Cells: ScheduleCell<TCellData, TRowData>[];
 };
 
 export type ScheduleTableProps<TRowData = unknown, TCellData = unknown> = {
@@ -91,8 +100,29 @@ export default function ScheduleTable<TRowData = unknown, TCellData = unknown>({
                   key={`${c.Week}-${idx}`}
                   span={c.Span}
                   hasBar={c.HasBar}
-                  className="bar-cell"
-                  renderContent={() => {
+                  barClassName="bar-cell"
+                  blankClassName="blank-span"
+                  blankRender={
+                    c.blankRender ?? (() => (
+                      <span className="blank-label">0 SP</span>
+                    ))
+                  }
+                  render={({ defaultBlank }) => {
+                    if (!c.HasBar) {
+                      return defaultBlank();
+                    }
+
+                    if (c.render) {
+                      return c.render({
+                        rowData: r.RowData,
+                        cellData: c.Data,
+                        week: c.Week,
+                        span: c.Span,
+                        hasBar: c.HasBar,
+                        defaultBlank,
+                      });
+                    }
+
                     const barProps = renderBar(r.RowData, c.Data);
                     return (
                       <button
