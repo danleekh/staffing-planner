@@ -34,19 +34,9 @@ export default function TimelineHeader({ weeks }: TimelineHeaderProps) {
     <thead>
       <tr>
         {weeks.map((week) => (
-          <th 
-            key={week}
-            style={{
-              position: 'sticky',
-              top: 0,
-              background: '#fff',
-              color: '#2c3e50',
-              zIndex: 100,
-              boxShadow: '0 2px 4px rgba(0,0,0,0.1)',
-            }}
-          >
+          <th key={week}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-              <div style={{ fontWeight: 600, fontSize: '13px', color: '#2c3e50' }}>
+              <div style={{ fontWeight: 600, fontSize: '13px' }}>
                 {week.replace("2025-", "")}
               </div>
               <div style={{ 
@@ -54,7 +44,6 @@ export default function TimelineHeader({ weeks }: TimelineHeaderProps) {
                 fontSize: '10px', 
                 opacity: 0.6,
                 lineHeight: 1,
-                color: '#666',
               }}>
                 {getMondayFromISOWeek(week)}
               </div>
