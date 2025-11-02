@@ -1,17 +1,49 @@
 package backend
 
 import (
+	"fmt"
 	"testing"
 )
 
 // Helper function to create test app with custom data
-func createTestApp(initiatives map[InitiativeID]Initiative, engineers []Engineer, assignments []Assignment) *App {
-	return &App{
+func createTestApp(initiatives map[InitiativeID]Initiative, engineers []Engineer, assignments []EngineerAssignment) *App {
+	teams := make(map[TeamID]Team)
+	engineersByID := make(map[EngineerID]*Engineer)
+	for idx := range engineers {
+		eng := &engineers[idx]
+		if eng.TeamID == "" {
+			eng.TeamID = TeamID(fmt.Sprintf("team_%s", eng.ID))
+		}
+		if _, exists := teams[eng.TeamID]; !exists {
+			teams[eng.TeamID] = Team{
+				ID:   eng.TeamID,
+				Name: fmt.Sprintf("%s Team", eng.Name),
+			}
+		}
+		engineersByID[eng.ID] = eng
+	}
+
+	teamAssignments := make([]TeamAssignment, 0, len(assignments))
+	for _, assign := range assignments {
+		eng := engineersByID[assign.EngineerID]
+		teamAssignments = append(teamAssignments, TeamAssignment{
+			InitiativeID:  assign.InitiativeID,
+			TeamID:        eng.TeamID,
+			StartWeek:     assign.StartWeek,
+			DurationW:     assign.DurationW,
+			AllocationPct: assign.AllocationPct,
+		})
+	}
+
+	app := &App{
 		initiatives: initiatives,
+		teams:       teams,
 		engineers:   engineers,
-		assignments: assignments,
+		teamAssigns: teamAssignments,
 		weeks:       WeeksBetween("2025-W01", "2025-W52"),
 	}
+	app.assignments = deriveEngineerAssignments(app.teams, app.engineers, app.teamAssigns)
+	return app
 }
 
 // Helper function to find a bar for a specific engineer and initiative
@@ -28,7 +60,17 @@ func findBarForEngineer(view *EngineerScheduleView, engineerID EngineerID, initi
 	return nil
 }
 
-// Test 1.1: Full Coverage Assignment
+// Helper to retrieve weekly totals by week key
+func findWeeklyTotal(view *EngineerScheduleView, week WeekISO) *WeeklyTotal {
+	for i := range view.WeeklyTotals {
+		if view.WeeklyTotals[i].Week == week {
+			return &view.WeeklyTotals[i]
+		}
+	}
+	return nil
+}
+
+// Test 1.1: Full Coverage EngineerAssignment
 func TestInitiativeBar_FullCoverage(t *testing.T) {
 	// Given
 	initiative := Initiative{
@@ -45,7 +87,7 @@ func TestInitiativeBar_FullCoverage(t *testing.T) {
 		SPPerWeek: 20,
 	}
 
-	assignment := Assignment{
+	assignment := EngineerAssignment{
 		InitiativeID:  "iniA",
 		EngineerID:    "e1",
 		StartWeek:     "2025-W07",
@@ -56,7 +98,7 @@ func TestInitiativeBar_FullCoverage(t *testing.T) {
 	app := createTestApp(
 		map[InitiativeID]Initiative{"iniA": initiative},
 		[]Engineer{engineer},
-		[]Assignment{assignment},
+		[]EngineerAssignment{assignment},
 	)
 
 	// When
@@ -139,7 +181,7 @@ func TestInitiativeBar_PartialCoverage_EndPortion(t *testing.T) {
 		SPPerWeek: 25,
 	}
 
-	assignment := Assignment{
+	assignment := EngineerAssignment{
 		InitiativeID:  "iniB",
 		EngineerID:    "e1",
 		StartWeek:     "2025-W12",
@@ -150,7 +192,7 @@ func TestInitiativeBar_PartialCoverage_EndPortion(t *testing.T) {
 	app := createTestApp(
 		map[InitiativeID]Initiative{"iniB": initiative},
 		[]Engineer{engineer},
-		[]Assignment{assignment},
+		[]EngineerAssignment{assignment},
 	)
 
 	// When
@@ -212,7 +254,7 @@ func TestInitiativeBar_PartialCoverage_MiddlePortion(t *testing.T) {
 		SPPerWeek: 25,
 	}
 
-	assignment := Assignment{
+	assignment := EngineerAssignment{
 		InitiativeID:  "iniC",
 		EngineerID:    "e2",
 		StartWeek:     "2025-W16",
@@ -223,7 +265,7 @@ func TestInitiativeBar_PartialCoverage_MiddlePortion(t *testing.T) {
 	app := createTestApp(
 		map[InitiativeID]Initiative{"iniC": initiative},
 		[]Engineer{engineer},
-		[]Assignment{assignment},
+		[]EngineerAssignment{assignment},
 	)
 
 	// When
@@ -282,7 +324,7 @@ func TestEngineerRow_MultipleInitiatives(t *testing.T) {
 		SPPerWeek: 25,
 	}
 
-	assignments := []Assignment{
+	assignments := []EngineerAssignment{
 		{
 			InitiativeID:  "iniA",
 			EngineerID:    "e1",
@@ -355,7 +397,7 @@ func TestInitiativeBar_SingleWeek(t *testing.T) {
 		SPPerWeek: 20,
 	}
 
-	assignment := Assignment{
+	assignment := EngineerAssignment{
 		InitiativeID:  "iniA",
 		EngineerID:    "e1",
 		StartWeek:     "2025-W07",
@@ -366,7 +408,7 @@ func TestInitiativeBar_SingleWeek(t *testing.T) {
 	app := createTestApp(
 		map[InitiativeID]Initiative{"iniA": initiative},
 		[]Engineer{engineer},
-		[]Assignment{assignment},
+		[]EngineerAssignment{assignment},
 	)
 
 	// When
@@ -413,7 +455,7 @@ func TestInitiativeBar_ZeroAllocationDefaultsToFull(t *testing.T) {
 		SPPerWeek: 20,
 	}
 
-	assignment := Assignment{
+	assignment := EngineerAssignment{
 		InitiativeID:  "iniA",
 		EngineerID:    "e1",
 		StartWeek:     "2025-W07",
@@ -424,7 +466,7 @@ func TestInitiativeBar_ZeroAllocationDefaultsToFull(t *testing.T) {
 	app := createTestApp(
 		map[InitiativeID]Initiative{"iniA": initiative},
 		[]Engineer{engineer},
-		[]Assignment{assignment},
+		[]EngineerAssignment{assignment},
 	)
 
 	// When
@@ -460,7 +502,7 @@ func TestEngineerRow_NoAssignments(t *testing.T) {
 	app := createTestApp(
 		map[InitiativeID]Initiative{},
 		[]Engineer{engineer},
-		[]Assignment{}, // No assignments
+		[]EngineerAssignment{}, // No assignments
 	)
 
 	// When
@@ -490,7 +532,7 @@ func TestView_WeeksArray(t *testing.T) {
 	app := createTestApp(
 		map[InitiativeID]Initiative{},
 		[]Engineer{},
-		[]Assignment{},
+		[]EngineerAssignment{},
 	)
 
 	// When
@@ -557,5 +599,269 @@ func TestDateToWeek(t *testing.T) {
 				t.Errorf("Expected %s, got %s", tt.expected, result)
 			}
 		})
+	}
+}
+
+// Test: engineer totals and weekly totals are calculated per engineer without double-counting
+func TestEngineerScheduleView_TotalsAndWeeklyTotals(t *testing.T) {
+	initiatives := map[InitiativeID]Initiative{
+		"iniA": {
+			ID:           "iniA",
+			Name:         "Onboarding Flow",
+			PlannedStart: "2025-01-06", // W02
+			PlannedEnd:   "2025-01-31", // W05
+		},
+	}
+	engineers := []Engineer{
+		{ID: "e1", Name: "Alice", SPPerWeek: 20},
+		{ID: "e2", Name: "Bob", SPPerWeek: 10},
+	}
+	assignments := []EngineerAssignment{
+		{InitiativeID: "iniA", EngineerID: "e1", StartWeek: "2025-W02", DurationW: 2, AllocationPct: 1.0},
+		{InitiativeID: "iniA", EngineerID: "e2", StartWeek: "2025-W03", DurationW: 2, AllocationPct: 0.5},
+	}
+
+	app := createTestApp(initiatives, engineers, assignments)
+
+	view, err := app.GetEngineerScheduleView()
+	if err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+
+	engTotals := view.EngineerTotals
+	if len(engTotals) != 2 {
+		t.Fatalf("expected totals for 2 engineers, got %d", len(engTotals))
+	}
+
+	// Alice: 2 weeks * 20 SP = 40, average allocation 1.0, weeks with work 2
+	aliceTotals, ok := engTotals["e1"]
+	if !ok {
+		t.Fatalf("expected totals for e1")
+	}
+	if aliceTotals.TotalSP != 40 {
+		t.Errorf("expected Alice total SP 40, got %f", aliceTotals.TotalSP)
+	}
+	if aliceTotals.AverageAllocation != 1.0 {
+		t.Errorf("expected Alice average allocation 1.0, got %f", aliceTotals.AverageAllocation)
+	}
+	if aliceTotals.WeeksWithWork != 2 {
+		t.Errorf("expected Alice weeks with work 2, got %d", aliceTotals.WeeksWithWork)
+	}
+
+	// Bob: 2 weeks * (10 * 0.5) = 10, average allocation 0.5, weeks with work 2
+	bobTotals, ok := engTotals["e2"]
+	if !ok {
+		t.Fatalf("expected totals for e2")
+	}
+	if bobTotals.TotalSP != 10 {
+		t.Errorf("expected Bob total SP 10, got %f", bobTotals.TotalSP)
+	}
+	if bobTotals.AverageAllocation != 0.5 {
+		t.Errorf("expected Bob average allocation 0.5, got %f", bobTotals.AverageAllocation)
+	}
+	if bobTotals.WeeksWithWork != 2 {
+		t.Errorf("expected Bob weeks with work 2, got %d", bobTotals.WeeksWithWork)
+	}
+
+	// Weekly totals should reflect combined allocations
+	checks := map[WeekISO]struct {
+		wantSP   float64
+		wantPerc float64
+	}{
+		"2025-W02": {wantSP: 20, wantPerc: 20.0 / 30.0},
+		"2025-W03": {wantSP: 25, wantPerc: 25.0 / 30.0},
+		"2025-W04": {wantSP: 5, wantPerc: 5.0 / 30.0},
+	}
+
+	for week, want := range checks {
+		total := findWeeklyTotal(view, week)
+		if total == nil {
+			t.Fatalf("expected weekly total for %s", week)
+		}
+		if total.TotalSP != want.wantSP {
+			t.Errorf("%s: expected total SP %.2f, got %.2f", week, want.wantSP, total.TotalSP)
+		}
+		if total.AllocationPct != want.wantPerc {
+			t.Errorf("%s: expected allocation pct %.4f, got %.4f", week, want.wantPerc, total.AllocationPct)
+		}
+	}
+}
+
+func TestEngineerScheduleView_IncludesTeamMetadata(t *testing.T) {
+	initiatives := map[InitiativeID]Initiative{
+		"iniA": {
+			ID:           "iniA",
+			Name:         "Search Revamp",
+			PlannedStart: "2025-01-06",
+			PlannedEnd:   "2025-01-20",
+		},
+	}
+	teams := map[TeamID]Team{
+		"team_alpha": {ID: "team_alpha", Name: "Alpha Squad"},
+	}
+	engineers := []Engineer{
+		{ID: "e1", Name: "Alice", SPPerWeek: 20, TeamID: "team_alpha"},
+		{ID: "e2", Name: "Bob", SPPerWeek: 15, TeamID: "team_alpha"},
+	}
+	teamAssignments := []TeamAssignment{
+		{InitiativeID: "iniA", TeamID: "team_alpha", StartWeek: "2025-W02", DurationW: 2, AllocationPct: 1.0},
+	}
+	app := &App{
+		initiatives: initiatives,
+		teams:       teams,
+		engineers:   engineers,
+		teamAssigns: teamAssignments,
+		weeks:       WeeksBetween("2025-W01", "2025-W04"),
+	}
+	app.assignments = deriveEngineerAssignments(app.teams, app.engineers, app.teamAssigns)
+
+	view, err := app.GetEngineerScheduleView()
+	if err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+
+	if len(view.Teams) != 1 {
+		t.Fatalf("expected 1 team summary, got %d", len(view.Teams))
+	}
+	team := view.Teams[0]
+	if team.ID != "team_alpha" {
+		t.Fatalf("expected team ID team_alpha, got %s", team.ID)
+	}
+	if team.Name != "Alpha Squad" {
+		t.Fatalf("expected team name Alpha Squad, got %s", team.Name)
+	}
+	if len(team.MemberIDs) != 2 {
+		t.Fatalf("expected 2 team members, got %d", len(team.MemberIDs))
+	}
+	if view.EngineerRows[0].Engineer.TeamName != "Alpha Squad" {
+		t.Fatalf("expected engineer team name Alpha Squad, got %s", view.EngineerRows[0].Engineer.TeamName)
+	}
+}
+
+// Test: weekDiff handles ISO year boundaries including week 53
+func TestWeekDiffAcrossISOYears(t *testing.T) {
+	tests := []struct {
+		name      string
+		startWeek WeekISO
+		endWeek   WeekISO
+		want      int
+	}{
+		{"Consecutive across year", "2020-W53", "2021-W01", 1},
+		{"Same week", "2021-W01", "2021-W01", 0},
+		{"Multi-year span", "2019-W52", "2021-W02", 55},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := weekDiff(tt.startWeek, tt.endWeek)
+			if got != tt.want {
+				t.Fatalf("expected %d, got %d", tt.want, got)
+			}
+		})
+	}
+}
+
+// Test: initiatives with invalid planned dates should be ignored without panic
+func TestEngineerScheduleView_SkipsInvalidInitiativeDates(t *testing.T) {
+	initiatives := map[InitiativeID]Initiative{
+		"iniA": {
+			ID:           "iniA",
+			Name:         "Broken Plan",
+			PlannedStart: "not-a-date",
+			PlannedEnd:   "2025-01-31",
+		},
+	}
+
+	engineer := Engineer{ID: "e1", Name: "Alice", SPPerWeek: 20}
+	assignments := []EngineerAssignment{
+		{InitiativeID: "iniA", EngineerID: "e1", StartWeek: "2025-W02", DurationW: 2, AllocationPct: 1.0},
+	}
+
+	app := createTestApp(initiatives, []Engineer{engineer}, assignments)
+
+	view, err := app.GetEngineerScheduleView()
+	if err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+
+	if len(view.EngineerRows) != 1 {
+		t.Fatalf("expected a single engineer row, got %d", len(view.EngineerRows))
+	}
+
+	if len(view.EngineerRows[0].InitiativeBars) != 0 {
+		t.Fatalf("expected no bars when initiative dates are invalid, got %d", len(view.EngineerRows[0].InitiativeBars))
+	}
+}
+
+// Test: GetInitiativesView aggregates engineer assignments into cells
+func TestGetInitiativesView_BasicAggregation(t *testing.T) {
+	initiatives := map[InitiativeID]Initiative{
+		"iniA": {
+			ID:   "iniA",
+			Name: "Onboarding Flow",
+		},
+	}
+
+	engineers := []Engineer{
+		{ID: "e1", Name: "Alice"},
+		{ID: "e2", Name: "Bob"},
+	}
+
+	assignments := []EngineerAssignment{
+		{InitiativeID: "iniA", EngineerID: "e1", StartWeek: "2025-W02", DurationW: 2, AllocationPct: 1.0},
+		{InitiativeID: "iniA", EngineerID: "e2", StartWeek: "2025-W03", DurationW: 1, AllocationPct: 0.5},
+	}
+
+	app := createTestApp(initiatives, engineers, assignments)
+
+	view, err := app.GetInitiativesView()
+	if err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+
+	if len(view.Rows) != 1 {
+		t.Fatalf("expected 1 initiative row, got %d", len(view.Rows))
+	}
+
+	row := view.Rows[0]
+	if row.Initiative.ID != "iniA" {
+		t.Fatalf("expected initiative iniA, got %s", row.Initiative.ID)
+	}
+
+	var w02Cell, w03Cell *InitiativeCell
+	for i := range row.Cells {
+		if row.Cells[i].Week == "2025-W02" {
+			w02Cell = &row.Cells[i]
+		}
+		if row.Cells[i].Week == "2025-W03" {
+			w03Cell = &row.Cells[i]
+		}
+	}
+
+	if w02Cell == nil || !w02Cell.HasEngineers {
+		t.Fatalf("expected engineers in week 2025-W02")
+	}
+	if len(w02Cell.EngineerIDs) != 1 || w02Cell.EngineerIDs[0] != "e1" {
+		t.Fatalf("expected e1 assigned in week 2025-W02, got %+v", w02Cell.EngineerIDs)
+	}
+	if w02Cell.Allocations["e1"] != 1.0 {
+		t.Fatalf("expected allocation 1.0 for e1 in 2025-W02, got %f", w02Cell.Allocations["e1"])
+	}
+
+	if w03Cell == nil || !w03Cell.HasEngineers {
+		t.Fatalf("expected engineers in week 2025-W03")
+	}
+	if len(w03Cell.EngineerIDs) != 2 {
+		t.Fatalf("expected two engineers in week 2025-W03, got %d", len(w03Cell.EngineerIDs))
+	}
+	if w03Cell.Allocations["e1"] != 1.0 {
+		t.Fatalf("expected allocation 1.0 for e1 in 2025-W03, got %f", w03Cell.Allocations["e1"])
+	}
+	if w03Cell.Allocations["e2"] != 0.5 {
+		t.Fatalf("expected allocation 0.5 for e2 in 2025-W03, got %f", w03Cell.Allocations["e2"])
+	}
+
+	if len(view.Engineers) != 2 {
+		t.Fatalf("expected engineer map seeded with 2 engineers, got %d", len(view.Engineers))
 	}
 }

@@ -50,12 +50,33 @@ export namespace backend {
 		    return a;
 		}
 	}
+	export class CreateAllocationRequest {
+	    initiativeId: string;
+	    teamId: string;
+	    startWeek: string;
+	    durationWeeks: number;
+	    allocationPct: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new CreateAllocationRequest(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.initiativeId = source["initiativeId"];
+	        this.teamId = source["teamId"];
+	        this.startWeek = source["startWeek"];
+	        this.durationWeeks = source["durationWeeks"];
+	        this.allocationPct = source["allocationPct"];
+	    }
+	}
 	export class Engineer {
 	    ID: string;
 	    Name: string;
 	    CapacityName: string;
 	    SPPerWeek: number;
 	    Competencies: string[];
+	    TeamID: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new Engineer(source);
@@ -68,6 +89,7 @@ export namespace backend {
 	        this.CapacityName = source["CapacityName"];
 	        this.SPPerWeek = source["SPPerWeek"];
 	        this.Competencies = source["Competencies"];
+	        this.TeamID = source["TeamID"];
 	    }
 	}
 	export class EngineerInfo {
@@ -76,6 +98,8 @@ export namespace backend {
 	    CapacityName: string;
 	    SPPerWeek: number;
 	    Competencies: string[];
+	    TeamID: string;
+	    TeamName: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new EngineerInfo(source);
@@ -88,6 +112,8 @@ export namespace backend {
 	        this.CapacityName = source["CapacityName"];
 	        this.SPPerWeek = source["SPPerWeek"];
 	        this.Competencies = source["Competencies"];
+	        this.TeamID = source["TeamID"];
+	        this.TeamName = source["TeamName"];
 	    }
 	}
 	export class InitiativeBar {
@@ -192,9 +218,28 @@ export namespace backend {
 	        this.WeeksWithWork = source["WeeksWithWork"];
 	    }
 	}
+	export class TeamInfo {
+	    ID: string;
+	    Name: string;
+	    LeadEngineerID?: string;
+	    MemberIDs: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new TeamInfo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.ID = source["ID"];
+	        this.Name = source["Name"];
+	        this.LeadEngineerID = source["LeadEngineerID"];
+	        this.MemberIDs = source["MemberIDs"];
+	    }
+	}
 	export class EngineerScheduleView {
 	    Weeks: string[];
 	    Engineers: EngineerInfo[];
+	    Teams: TeamInfo[];
 	    EngineerRows: EngineerRow[];
 	    EngineerTotals: Record<string, EngineerTotal>;
 	    WeeklyTotals: WeeklyTotal[];
@@ -207,6 +252,7 @@ export namespace backend {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.Weeks = source["Weeks"];
 	        this.Engineers = this.convertValues(source["Engineers"], EngineerInfo);
+	        this.Teams = this.convertValues(source["Teams"], TeamInfo);
 	        this.EngineerRows = this.convertValues(source["EngineerRows"], EngineerRow);
 	        this.EngineerTotals = this.convertValues(source["EngineerTotals"], EngineerTotal, true);
 	        this.WeeklyTotals = this.convertValues(source["WeeklyTotals"], WeeklyTotal);
@@ -408,6 +454,7 @@ export namespace backend {
 		    return a;
 		}
 	}
+	
 
 }
 

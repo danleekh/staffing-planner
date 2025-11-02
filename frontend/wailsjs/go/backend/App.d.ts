@@ -3,6 +3,8 @@
 import {backend} from '../models';
 import {context} from '../models';
 
+export function CreateAllocation(arg1:backend.CreateAllocationRequest):Promise<void>;
+
 export function GetEngineerScheduleView():Promise<backend.EngineerScheduleView>;
 
 export function GetInitiativesView():Promise<backend.InitiativesPage>;

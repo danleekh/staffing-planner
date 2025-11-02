@@ -65,166 +65,191 @@ initiatives:
     planned_end: "2025-12-26"
     total_story_pts: 160
 
+teams:
+  - id: team_e1
+    name: "Alice Chen Team"
+
+  - id: team_e2
+    name: "Bob Kumar Team"
+
+  - id: team_e3
+    name: "Carol Davis Team"
+
+  - id: team_e4
+    name: "David Park Team"
+
+  - id: team_e5
+    name: "Emma Wilson Team"
+
+  - id: team_e6
+    name: "Ashok Patel Team"
+
 engineers:
   - id: e1
     name: Alice Chen
     capacity_name: Senior
     sp_per_week: 25
     competencies: [FE, API]
+    team_id: team_e1
 
   - id: e2
     name: Bob Kumar
     capacity_name: Mid
     sp_per_week: 20
     competencies: [API, Data]
+    team_id: team_e2
 
   - id: e3
     name: Carol Davis
     capacity_name: Senior
     sp_per_week: 25
     competencies: [FE, Mobile]
+    team_id: team_e3
 
   - id: e4
     name: David Park
     capacity_name: Junior
     sp_per_week: 15
     competencies: [API, Testing]
+    team_id: team_e4
 
   - id: e5
     name: Emma Wilson
     capacity_name: Senior
     sp_per_week: 25
     competencies: [Data, ML]
+    team_id: team_e5
 
   - id: e6
     name: Ashok Patel
     capacity_name: Mid
     sp_per_week: 20
     competencies: [API, Performance]
+    team_id: team_e6
 
-assignments:
+team_assignments:
   # Platform Migration (iniA)
   - initiative_id: iniA
-    engineer_id: e1
+    team_id: team_e1
     start_week: "2025-W02"
     duration_weeks: 10
     allocation_pct: 0.5
 
   # Alice also works on iniC during the same period (stacked allocation test)
   - initiative_id: iniC
-    engineer_id: e1
+    team_id: team_e1
     start_week: "2025-W02"
     duration_weeks: 10
     allocation_pct: 0.5
 
   - initiative_id: iniA
-    engineer_id: e4
+    team_id: team_e4
     start_week: "2025-W02"
     duration_weeks: 10
 
   # Mobile App v2 (iniB)
   - initiative_id: iniB
-    engineer_id: e3
+    team_id: team_e3
     start_week: "2025-W04"
     duration_weeks: 12
 
   - initiative_id: iniB
-    engineer_id: e1
+    team_id: team_e1
     start_week: "2025-W12"
     duration_weeks: 4
     allocation_pct: 0.3
 
   # API Refactor (iniC)
   - initiative_id: iniC
-    engineer_id: e2
+    team_id: team_e2
     start_week: "2025-W07"
     duration_weeks: 8
 
   - initiative_id: iniC
-    engineer_id: e4
+    team_id: team_e4
     start_week: "2025-W12"
     duration_weeks: 3
 
   # Analytics Dashboard (iniD)
   - initiative_id: iniD
-    engineer_id: e5
+    team_id: team_e5
     start_week: "2025-W12"
     duration_weeks: 12
 
   - initiative_id: iniD
-    engineer_id: e1
+    team_id: team_e1
     start_week: "2025-W16"
     duration_weeks: 8
     allocation_pct: 0.4
 
   # Security Audit (iniE)
   - initiative_id: iniE
-    engineer_id: e2
+    team_id: team_e2
     start_week: "2025-W16"
     duration_weeks: 11
 
   - initiative_id: iniE
-    engineer_id: e4
+    team_id: team_e4
     start_week: "2025-W16"
     duration_weeks: 11
 
   # Performance Optimization (iniF)
   - initiative_id: iniF
-    engineer_id: e3
+    team_id: team_e3
     start_week: "2025-W20"
     duration_weeks: 12
 
   - initiative_id: iniF
-    engineer_id: e1
+    team_id: team_e1
     start_week: "2025-W24"
     duration_weeks: 8
 
   - initiative_id: iniF
-    engineer_id: e6
+    team_id: team_e6
     start_week: "2025-W22"
     duration_weeks: 4
 
   # User Onboarding Flow (iniG)
   - initiative_id: iniG
-    engineer_id: e2
+    team_id: team_e2
     start_week: "2025-W28"
     duration_weeks: 10
 
   - initiative_id: iniG
-    engineer_id: e4
+    team_id: team_e4
     start_week: "2025-W28"
     duration_weeks: 10
 
   # Payment Integration (iniH)
   - initiative_id: iniH
-    engineer_id: e1
+    team_id: team_e1
     start_week: "2025-W32"
     duration_weeks: 11
 
   - initiative_id: iniH
-    engineer_id: e3
+    team_id: team_e3
     start_week: "2025-W32"
     duration_weeks: 11
 
   # ML Recommendations (iniI)
   - initiative_id: iniI
-    engineer_id: e5
+    team_id: team_e5
     start_week: "2025-W24"
     duration_weeks: 12
 
   - initiative_id: iniI
-    engineer_id: e2
+    team_id: team_e2
     start_week: "2025-W38"
     duration_weeks: 8
 
   # Infrastructure Upgrade (iniJ)
   - initiative_id: iniJ
-    engineer_id: e4
+    team_id: team_e4
     start_week: "2025-W38"
     duration_weeks: 11
 
   - initiative_id: iniJ
-    engineer_id: e5
+    team_id: team_e5
     start_week: "2025-W36"
     duration_weeks: 13
 

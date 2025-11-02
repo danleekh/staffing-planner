@@ -39,6 +39,9 @@ export default function EngineerSection({
               <span style={{ marginLeft: "12px", fontSize: "13px", color: "#666", fontWeight: 400 }}>
                 {engineer.CapacityName} · {engineer.SPPerWeek} SP/wk
               </span>
+              <span style={{ marginLeft: "12px", fontSize: "13px", color: "#666", fontWeight: 400 }}>
+                Team: {engineer.TeamName}
+              </span>
             </div>
             <div style={{ fontSize: "13px", color: "#666", fontWeight: 400, display: "flex", gap: "16px" }}>
               <span>{bars.length} {bars.length === 1 ? "initiative" : "initiatives"}</span>

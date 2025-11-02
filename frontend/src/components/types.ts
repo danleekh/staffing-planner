@@ -1,6 +1,7 @@
 export type WeekISO = string;
 export type InitiativeID = string;
 export type EngineerID = string;
+export type TeamID = string;
 
 export interface EngineerInfo {
   ID: EngineerID;
@@ -8,6 +9,8 @@ export interface EngineerInfo {
   CapacityName: string;
   SPPerWeek: number;
   Competencies: string[];
+  TeamID: TeamID;
+  TeamName: string;
 }
 
 export interface InitiativeBar {
@@ -46,4 +49,11 @@ export interface EngineerTotal {
   TotalSP: number; // Total SP across all weeks
   AverageAllocation: number; // Average allocation percentage
   WeeksWithWork: number; // Number of weeks with assignments
+}
+
+export interface TeamInfo {
+  ID: TeamID;
+  Name: string;
+  LeadEngineerID?: EngineerID | null;
+  MemberIDs: EngineerID[];
 }

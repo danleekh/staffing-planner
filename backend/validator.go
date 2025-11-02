@@ -13,8 +13,8 @@ type ValidationWarning struct {
 	Details    map[string]interface{}
 }
 
-// ValidateAssignments checks for common issues in the assignments
-func ValidateAssignments(assignments []Assignment, engineers []Engineer, weeks []WeekISO) []ValidationWarning {
+// validateEngineerAssignments checks for common issues once assignments are expanded to individual engineers
+func validateEngineerAssignments(assignments []EngineerAssignment, engineers []Engineer, weeks []WeekISO) []ValidationWarning {
 	var warnings []ValidationWarning
 
 	// Build engineer map for quick lookup
@@ -82,6 +82,33 @@ func ValidateAssignments(assignments []Assignment, engineers []Engineer, weeks [
 		}
 	}
 
+	return warnings
+}
+
+// ValidateTeamAssignments expands team assignments down to engineers and reuses existing validation checks.
+func ValidateTeamAssignments(teamAssignments []TeamAssignment, teams map[TeamID]Team, engineers []Engineer, weeks []WeekISO) []ValidationWarning {
+	var warnings []ValidationWarning
+
+	// Ensure every team has at least one engineer
+	teamMembers := make(map[TeamID]int)
+	for _, eng := range engineers {
+		teamMembers[eng.TeamID]++
+	}
+	for id, team := range teams {
+		if teamMembers[id] == 0 {
+			warnings = append(warnings, ValidationWarning{
+				Type:     "team_without_engineers",
+				Severity: "warning",
+				Message:  fmt.Sprintf("Team %s has no engineers assigned", team.Name),
+				Details: map[string]interface{}{
+					"team_id": id,
+				},
+			})
+		}
+	}
+
+	engineerAssignments := deriveEngineerAssignments(teams, engineers, teamAssignments)
+	warnings = append(warnings, validateEngineerAssignments(engineerAssignments, engineers, weeks)...)
 	return warnings
 }
 

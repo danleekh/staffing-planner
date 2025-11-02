@@ -3,6 +3,7 @@ package backend
 import (
 	"context"
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -11,6 +12,7 @@ import (
 type WeekISO = string
 type InitiativeID = string
 type EngineerID = string
+type TeamID = string
 
 type Initiative struct {
 	ID            InitiativeID
@@ -28,9 +30,26 @@ type Engineer struct {
 	CapacityName string
 	SPPerWeek    int
 	Competencies []string
+	TeamID       TeamID
 }
 
-type Assignment struct {
+type Team struct {
+	ID                 TeamID
+	Name               string
+	LeadEngineerID     *EngineerID
+	CapacityAdjustment *float64
+	Notes              string
+}
+
+type TeamAssignment struct {
+	InitiativeID  InitiativeID
+	TeamID        TeamID
+	StartWeek     WeekISO // "YYYY-Www" (Mon-based)
+	DurationW     int
+	AllocationPct float64 // 0.0-1.0, defaults to 1.0 (100%)
+}
+
+type EngineerAssignment struct {
 	InitiativeID  InitiativeID
 	EngineerID    EngineerID
 	StartWeek     WeekISO // "YYYY-Www" (Mon-based)
@@ -96,6 +115,15 @@ type EngineerInfo struct {
 	CapacityName string
 	SPPerWeek    int
 	Competencies []string
+	TeamID       TeamID
+	TeamName     string
+}
+
+type TeamInfo struct {
+	ID             TeamID
+	Name           string
+	LeadEngineerID *EngineerID
+	MemberIDs      []EngineerID
 }
 
 type InitiativeBar struct {
@@ -144,6 +172,7 @@ type EngineerTotal struct {
 type EngineerScheduleView struct {
 	Weeks          []WeekISO
 	Engineers      []EngineerInfo
+	Teams          []TeamInfo
 	EngineerRows   []EngineerRow
 	EngineerTotals map[EngineerID]EngineerTotal // Per-engineer totals
 	WeeklyTotals   []WeeklyTotal                // Grand totals per week
@@ -153,9 +182,19 @@ type App struct {
 	ctx         context.Context
 	dataFile    string
 	initiatives map[InitiativeID]Initiative
+	teams       map[TeamID]Team
 	engineers   []Engineer
-	assignments []Assignment
+	assignments []EngineerAssignment
+	teamAssigns []TeamAssignment
 	weeks       []WeekISO
+}
+
+type CreateAllocationRequest struct {
+	InitiativeID  string  `json:"initiativeId"`
+	TeamID        string  `json:"teamId"`
+	StartWeek     string  `json:"startWeek"`
+	DurationWeeks int     `json:"durationWeeks"`
+	AllocationPct float64 `json:"allocationPct"`
 }
 
 func NewApp() *App {
@@ -167,33 +206,35 @@ func NewApp() *App {
 func (a *App) Startup(ctx context.Context) {
 	a.ctx = ctx
 	// Load data from YAML file
-	initiatives, engineers, assignments, weeks, err := LoadDataFromYAML(a.dataFile)
+	initiatives, teams, engineers, teamAssignments, weeks, err := LoadDataFromYAML(a.dataFile)
 	if err != nil {
 		fmt.Printf("Error loading YAML data: %v\n", err)
 		// Fall back to hardcoded data if file not found
-		a.initiatives, a.engineers, a.assignments, a.weeks = a.getHardcodedData()
+		a.initiatives, a.teams, a.engineers, a.teamAssigns, a.weeks = a.getHardcodedData()
 	} else {
 		a.initiatives = initiatives
+		a.teams = teams
 		a.engineers = engineers
-		a.assignments = assignments
+		a.teamAssigns = teamAssignments
 		a.weeks = weeks
 		fmt.Printf("✅ Loaded data from %s: %d initiatives, %d engineers, %d assignments\n",
-			a.dataFile, len(initiatives), len(engineers), len(assignments))
+			a.dataFile, len(initiatives), len(engineers), len(teamAssignments))
 
 		// Validate assignments and print warnings
-		warnings := ValidateAssignments(assignments, engineers, weeks)
+		warnings := ValidateTeamAssignments(teamAssignments, teams, engineers, weeks)
 		PrintWarnings(warnings)
 	}
+	a.assignments = deriveEngineerAssignments(a.teams, a.engineers, a.teamAssigns)
 }
 
 // --- Data Source (shared by both views) ---
 
-func (a *App) getData() (map[InitiativeID]Initiative, []Engineer, []Assignment, []WeekISO) {
-	return a.initiatives, a.engineers, a.assignments, a.weeks
+func (a *App) getData() (map[InitiativeID]Initiative, map[TeamID]Team, []Engineer, []TeamAssignment, []WeekISO) {
+	return a.initiatives, a.teams, a.engineers, a.teamAssigns, a.weeks
 }
 
 // getHardcodedData returns fallback hardcoded data
-func (a *App) getHardcodedData() (map[InitiativeID]Initiative, []Engineer, []Assignment, []WeekISO) {
+func (a *App) getHardcodedData() (map[InitiativeID]Initiative, map[TeamID]Team, []Engineer, []TeamAssignment, []WeekISO) {
 	initiatives := map[InitiativeID]Initiative{
 		"iniA": {ID: "iniA", Name: "Platform Migration", PlannedStart: "2025-01-06", PlannedEnd: "2025-03-14", HardDeadline: ptr("2025-03-21"), TotalStoryPts: 180},
 		"iniB": {ID: "iniB", Name: "Mobile App v2", PlannedStart: "2025-01-20", PlannedEnd: "2025-04-11", TotalStoryPts: 240},
@@ -206,65 +247,124 @@ func (a *App) getHardcodedData() (map[InitiativeID]Initiative, []Engineer, []Ass
 		"iniI": {ID: "iniI", Name: "ML Recommendations", PlannedStart: "2025-09-15", PlannedEnd: "2025-12-05", TotalStoryPts: 300},
 		"iniJ": {ID: "iniJ", Name: "Infrastructure Upgrade", PlannedStart: "2025-10-13", PlannedEnd: "2025-12-26", TotalStoryPts: 160},
 	}
+
+	teams := map[TeamID]Team{}
 	engineers := []Engineer{
-		{ID: "e1", Name: "Alice Chen", CapacityName: "Senior", SPPerWeek: 25, Competencies: []string{"FE", "API"}},
-		{ID: "e2", Name: "Bob Kumar", CapacityName: "Mid", SPPerWeek: 20, Competencies: []string{"API", "Data"}},
-		{ID: "e3", Name: "Carol Davis", CapacityName: "Senior", SPPerWeek: 25, Competencies: []string{"FE", "Mobile"}},
-		{ID: "e4", Name: "David Park", CapacityName: "Junior", SPPerWeek: 15, Competencies: []string{"API", "Testing"}},
-		{ID: "e5", Name: "Emma Wilson", CapacityName: "Senior", SPPerWeek: 25, Competencies: []string{"Data", "ML"}},
-		{ID: "e6", Name: "Ashok Patel", CapacityName: "Mid", SPPerWeek: 20, Competencies: []string{"API", "Performance"}},
+		{ID: "e1", Name: "Alice Chen", CapacityName: "Senior", SPPerWeek: 25, Competencies: []string{"FE", "API"}, TeamID: "team_e1"},
+		{ID: "e2", Name: "Bob Kumar", CapacityName: "Mid", SPPerWeek: 20, Competencies: []string{"API", "Data"}, TeamID: "team_e2"},
+		{ID: "e3", Name: "Carol Davis", CapacityName: "Senior", SPPerWeek: 25, Competencies: []string{"FE", "Mobile"}, TeamID: "team_e3"},
+		{ID: "e4", Name: "David Park", CapacityName: "Junior", SPPerWeek: 15, Competencies: []string{"API", "Testing"}, TeamID: "team_e4"},
+		{ID: "e5", Name: "Emma Wilson", CapacityName: "Senior", SPPerWeek: 25, Competencies: []string{"Data", "ML"}, TeamID: "team_e5"},
+		{ID: "e6", Name: "Ashok Patel", CapacityName: "Mid", SPPerWeek: 20, Competencies: []string{"API", "Performance"}, TeamID: "team_e6"},
 	}
-	assignments := []Assignment{
+	for _, eng := range engineers {
+		teamID := eng.TeamID
+		teams[teamID] = Team{
+			ID:   TeamID(teamID),
+			Name: fmt.Sprintf("%s Team", eng.Name),
+		}
+	}
+
+	legacyAssignments := []struct {
+		initiativeID InitiativeID
+		engineerID   EngineerID
+		startWeek    WeekISO
+		duration     int
+		allocation   float64
+	}{
 		// Platform Migration (iniA)
-		{InitiativeID: "iniA", EngineerID: "e1", StartWeek: "2025-W02", DurationW: 10, AllocationPct: 1.0},
-		{InitiativeID: "iniA", EngineerID: "e4", StartWeek: "2025-W02", DurationW: 10, AllocationPct: 1.0},
+		{initiativeID: "iniA", engineerID: "e1", startWeek: "2025-W02", duration: 10, allocation: 1.0},
+		{initiativeID: "iniA", engineerID: "e4", startWeek: "2025-W02", duration: 10, allocation: 1.0},
 
 		// Mobile App v2 (iniB)
-		{InitiativeID: "iniB", EngineerID: "e3", StartWeek: "2025-W04", DurationW: 12, AllocationPct: 1.0},
-		{InitiativeID: "iniB", EngineerID: "e1", StartWeek: "2025-W12", DurationW: 4, AllocationPct: 1.0},
+		{initiativeID: "iniB", engineerID: "e3", startWeek: "2025-W04", duration: 12, allocation: 1.0},
+		{initiativeID: "iniB", engineerID: "e1", startWeek: "2025-W12", duration: 4, allocation: 1.0},
 
 		// API Refactor (iniC)
-		{InitiativeID: "iniC", EngineerID: "e2", StartWeek: "2025-W07", DurationW: 8, AllocationPct: 1.0},
-		{InitiativeID: "iniC", EngineerID: "e4", StartWeek: "2025-W12", DurationW: 3, AllocationPct: 1.0},
+		{initiativeID: "iniC", engineerID: "e2", startWeek: "2025-W07", duration: 8, allocation: 1.0},
+		{initiativeID: "iniC", engineerID: "e4", startWeek: "2025-W12", duration: 3, allocation: 1.0},
 
 		// Analytics Dashboard (iniD)
-		{InitiativeID: "iniD", EngineerID: "e5", StartWeek: "2025-W12", DurationW: 12, AllocationPct: 1.0},
-		{InitiativeID: "iniD", EngineerID: "e1", StartWeek: "2025-W16", DurationW: 8, AllocationPct: 1.0},
+		{initiativeID: "iniD", engineerID: "e5", startWeek: "2025-W12", duration: 12, allocation: 1.0},
+		{initiativeID: "iniD", engineerID: "e1", startWeek: "2025-W16", duration: 8, allocation: 1.0},
 
 		// Security Audit (iniE)
-		{InitiativeID: "iniE", EngineerID: "e2", StartWeek: "2025-W16", DurationW: 11, AllocationPct: 1.0},
-		{InitiativeID: "iniE", EngineerID: "e4", StartWeek: "2025-W16", DurationW: 11, AllocationPct: 1.0},
+		{initiativeID: "iniE", engineerID: "e2", startWeek: "2025-W16", duration: 11, allocation: 1.0},
+		{initiativeID: "iniE", engineerID: "e4", startWeek: "2025-W16", duration: 11, allocation: 1.0},
 
 		// Performance Optimization (iniF)
-		{InitiativeID: "iniF", EngineerID: "e3", StartWeek: "2025-W20", DurationW: 12, AllocationPct: 1.0},
-		{InitiativeID: "iniF", EngineerID: "e1", StartWeek: "2025-W24", DurationW: 8, AllocationPct: 1.0},
-		{InitiativeID: "iniF", EngineerID: "e6", StartWeek: "2025-W22", DurationW: 4, AllocationPct: 1.0},
+		{initiativeID: "iniF", engineerID: "e3", startWeek: "2025-W20", duration: 12, allocation: 1.0},
+		{initiativeID: "iniF", engineerID: "e1", startWeek: "2025-W24", duration: 8, allocation: 1.0},
+		{initiativeID: "iniF", engineerID: "e6", startWeek: "2025-W22", duration: 4, allocation: 1.0},
 
 		// User Onboarding Flow (iniG)
-		{InitiativeID: "iniG", EngineerID: "e2", StartWeek: "2025-W28", DurationW: 10, AllocationPct: 1.0},
-		{InitiativeID: "iniG", EngineerID: "e4", StartWeek: "2025-W28", DurationW: 10, AllocationPct: 1.0},
+		{initiativeID: "iniG", engineerID: "e2", startWeek: "2025-W28", duration: 10, allocation: 1.0},
+		{initiativeID: "iniG", engineerID: "e4", startWeek: "2025-W28", duration: 10, allocation: 1.0},
 
 		// Payment Integration (iniH)
-		{InitiativeID: "iniH", EngineerID: "e1", StartWeek: "2025-W32", DurationW: 11, AllocationPct: 1.0},
-		{InitiativeID: "iniH", EngineerID: "e3", StartWeek: "2025-W32", DurationW: 11, AllocationPct: 1.0},
+		{initiativeID: "iniH", engineerID: "e1", startWeek: "2025-W32", duration: 11, allocation: 1.0},
+		{initiativeID: "iniH", engineerID: "e3", startWeek: "2025-W32", duration: 11, allocation: 1.0},
 
 		// ML Recommendations (iniI)
-		{InitiativeID: "iniI", EngineerID: "e5", StartWeek: "2025-W24", DurationW: 12, AllocationPct: 1.0},
-		{InitiativeID: "iniI", EngineerID: "e2", StartWeek: "2025-W38", DurationW: 8, AllocationPct: 1.0},
+		{initiativeID: "iniI", engineerID: "e5", startWeek: "2025-W24", duration: 12, allocation: 1.0},
+		{initiativeID: "iniI", engineerID: "e2", startWeek: "2025-W38", duration: 8, allocation: 1.0},
 
 		// Infrastructure Upgrade (iniJ)
-		{InitiativeID: "iniJ", EngineerID: "e4", StartWeek: "2025-W38", DurationW: 11, AllocationPct: 1.0},
-		{InitiativeID: "iniJ", EngineerID: "e5", StartWeek: "2025-W36", DurationW: 13, AllocationPct: 1.0},
+		{initiativeID: "iniJ", engineerID: "e4", startWeek: "2025-W38", duration: 11, allocation: 1.0},
+		{initiativeID: "iniJ", engineerID: "e5", startWeek: "2025-W36", duration: 13, allocation: 1.0},
 	}
+
+	teamAssignments := make([]TeamAssignment, 0, len(legacyAssignments))
+	for _, legacy := range legacyAssignments {
+		teamAssignments = append(teamAssignments, TeamAssignment{
+			InitiativeID:  legacy.initiativeID,
+			TeamID:        TeamID(fmt.Sprintf("team_%s", legacy.engineerID)),
+			StartWeek:     legacy.startWeek,
+			DurationW:     legacy.duration,
+			AllocationPct: legacy.allocation,
+		})
+	}
+
 	weeks := WeeksBetween("2025-W01", "2025-W52")
-	return initiatives, engineers, assignments, weeks
+	return initiatives, teams, engineers, teamAssignments, weeks
+}
+
+func deriveEngineerAssignments(teams map[TeamID]Team, engineers []Engineer, teamAssignments []TeamAssignment) []EngineerAssignment {
+	assignments := make([]EngineerAssignment, 0, len(teamAssignments))
+	teamMembers := make(map[TeamID][]Engineer)
+	for _, eng := range engineers {
+		teamMembers[eng.TeamID] = append(teamMembers[eng.TeamID], eng)
+	}
+
+	for _, ta := range teamAssignments {
+		alloc := ta.AllocationPct
+		if alloc == 0 {
+			alloc = 1.0
+		}
+		members := teamMembers[ta.TeamID]
+		if len(members) == 0 {
+			fmt.Printf("⚠️ team %s has no engineers for assignment to %s\n", ta.TeamID, ta.InitiativeID)
+			continue
+		}
+		for _, eng := range members {
+			assignments = append(assignments, EngineerAssignment{
+				InitiativeID:  ta.InitiativeID,
+				EngineerID:    eng.ID,
+				StartWeek:     ta.StartWeek,
+				DurationW:     ta.DurationW,
+				AllocationPct: alloc,
+			})
+		}
+	}
+	return assignments
 }
 
 // --- Public API exposed to frontend ---
 
 // GetSchedule returns the engineer-centric view
 func (a *App) GetSchedule() (*SchedulePage, error) {
-	initiatives, engineers, assignments, weeks := a.getData()
+	initiatives, teams, engineers, teamAssignments, weeks := a.getData()
+	assignments := deriveEngineerAssignments(teams, engineers, teamAssignments)
 
 	var rows []Row
 	for _, e := range engineers {
@@ -293,7 +393,8 @@ func (a *App) GetSchedule() (*SchedulePage, error) {
 
 // GetInitiativesView returns the initiative-centric view
 func (a *App) GetInitiativesView() (*InitiativesPage, error) {
-	initiatives, engineers, assignments, weeks := a.getData()
+	initiatives, teams, engineers, teamAssignments, weeks := a.getData()
+	assignments := deriveEngineerAssignments(teams, engineers, teamAssignments)
 	// Build engineer map
 	engMap := make(map[EngineerID]Engineer)
 	for _, e := range engineers {
@@ -315,17 +416,47 @@ func (a *App) GetInitiativesView() (*InitiativesPage, error) {
 
 // GetEngineerScheduleView returns the new engineer-initiative view with pre-calculated positions
 func (a *App) GetEngineerScheduleView() (*EngineerScheduleView, error) {
-	initiatives, engineers, assignments, weeks := a.getData()
+	initiatives, teams, engineers, teamAssignments, weeks := a.getData()
+	assignments := deriveEngineerAssignments(teams, engineers, teamAssignments)
+
+	// Build team info list
+	teamInfos := make([]TeamInfo, 0, len(teams))
+	for id, team := range teams {
+		memberIDs := []EngineerID{}
+		for _, eng := range engineers {
+			if eng.TeamID == id {
+				memberIDs = append(memberIDs, eng.ID)
+			}
+		}
+		info := TeamInfo{
+			ID:        id,
+			Name:      team.Name,
+			MemberIDs: memberIDs,
+		}
+		if team.LeadEngineerID != nil {
+			info.LeadEngineerID = team.LeadEngineerID
+		}
+		teamInfos = append(teamInfos, info)
+	}
+	sort.Slice(teamInfos, func(i, j int) bool {
+		return teamInfos[i].Name < teamInfos[j].Name
+	})
 
 	// Build engineer info list
 	engineerInfos := make([]EngineerInfo, len(engineers))
 	for i, e := range engineers {
+		teamName := ""
+		if team, ok := teams[e.TeamID]; ok {
+			teamName = team.Name
+		}
 		engineerInfos[i] = EngineerInfo{
 			ID:           e.ID,
 			Name:         e.Name,
 			CapacityName: e.CapacityName,
 			SPPerWeek:    e.SPPerWeek,
 			Competencies: e.Competencies,
+			TeamID:       e.TeamID,
+			TeamName:     teamName,
 		}
 	}
 
@@ -333,15 +464,21 @@ func (a *App) GetEngineerScheduleView() (*EngineerScheduleView, error) {
 	var rows []EngineerRow
 	weeklyAllocations := make(map[WeekISO]map[EngineerID]float64) // week -> engineer -> allocation%
 	weeklyTotals := make(map[WeekISO]float64)                     // week -> total SP
+	weeklySPByEngineer := make(map[WeekISO]map[EngineerID]float64)
 
 	// Initialize weekly maps
 	for _, w := range weeks {
 		weeklyAllocations[w] = make(map[EngineerID]float64)
+		weeklySPByEngineer[w] = make(map[EngineerID]float64)
 	}
 
 	for _, eng := range engineers {
 		// Find all assignments for this engineer
 		var bars []InitiativeBar
+		teamName := ""
+		if team, ok := teams[eng.TeamID]; ok {
+			teamName = team.Name
+		}
 		for _, assignment := range assignments {
 			if assignment.EngineerID != eng.ID {
 				continue
@@ -362,6 +499,9 @@ func (a *App) GetEngineerScheduleView() (*EngineerScheduleView, error) {
 			// Convert dates to weeks
 			iniStartWeek := dateToWeek(initiative.PlannedStart)
 			iniEndWeek := dateToWeek(initiative.PlannedEnd)
+			if iniStartWeek == "" || iniEndWeek == "" {
+				continue
+			}
 
 			// Calculate assignment end week
 			assignStartIdx := indexOf(weeks, assignment.StartWeek)
@@ -387,6 +527,7 @@ func (a *App) GetEngineerScheduleView() (*EngineerScheduleView, error) {
 			for i := assignStartIdx; i <= assignEndIdx; i++ {
 				week := weeks[i]
 				weeklyAllocations[week][eng.ID] += allocationPct
+				weeklySPByEngineer[week][eng.ID] += allocatedSPPerWeek
 				weeklyTotals[week] += allocatedSPPerWeek
 			}
 
@@ -411,6 +552,14 @@ func (a *App) GetEngineerScheduleView() (*EngineerScheduleView, error) {
 			bars = append(bars, bar)
 		}
 
+		// Ensure deterministic ordering for renderer
+		sort.Slice(bars, func(i, j int) bool {
+			if bars[i].AssignmentStartWeek == bars[j].AssignmentStartWeek {
+				return bars[i].InitiativeName < bars[j].InitiativeName
+			}
+			return bars[i].AssignmentStartWeek < bars[j].AssignmentStartWeek
+		})
+
 		// Create engineer row
 		row := EngineerRow{
 			Engineer: EngineerInfo{
@@ -419,6 +568,8 @@ func (a *App) GetEngineerScheduleView() (*EngineerScheduleView, error) {
 				CapacityName: eng.CapacityName,
 				SPPerWeek:    eng.SPPerWeek,
 				Competencies: eng.Competencies,
+				TeamID:       eng.TeamID,
+				TeamName:     teamName,
 			},
 			InitiativeBars: bars,
 		}
@@ -435,7 +586,7 @@ func (a *App) GetEngineerScheduleView() (*EngineerScheduleView, error) {
 
 		for _, w := range weeks {
 			if alloc, exists := weeklyAllocations[w][eng.ID]; exists && alloc > 0 {
-				totalSP += weeklyTotals[w]
+				totalSP += weeklySPByEngineer[w][eng.ID]
 				totalAllocation += alloc
 				weeksWithWork++
 			}
@@ -479,6 +630,7 @@ func (a *App) GetEngineerScheduleView() (*EngineerScheduleView, error) {
 	return &EngineerScheduleView{
 		Weeks:          weeks,
 		Engineers:      engineerInfos,
+		Teams:          teamInfos,
 		EngineerRows:   rows,
 		EngineerTotals: engineerTotals,
 		WeeklyTotals:   weeklyTotalsArray,
@@ -489,7 +641,7 @@ func (a *App) GetEngineerScheduleView() (*EngineerScheduleView, error) {
 
 func ptr(s string) *string { return &s }
 
-func buildRowCells(engineerID EngineerID, weeks []WeekISO, assigns []Assignment) []Cell {
+func buildRowCells(engineerID EngineerID, weeks []WeekISO, assigns []EngineerAssignment) []Cell {
 	// Build a map of week -> list of initiatives
 	weekBars := make(map[WeekISO][]BarData)
 	for _, w := range weeks {
@@ -587,7 +739,7 @@ type weekAllocation struct {
 	allocations map[EngineerID]float64
 }
 
-func buildInitiativeRowCells(initiativeID InitiativeID, weeks []WeekISO, assigns []Assignment) []InitiativeCell {
+func buildInitiativeRowCells(initiativeID InitiativeID, weeks []WeekISO, assigns []EngineerAssignment) []InitiativeCell {
 	// Map each week to the engineers working on this initiative with their allocations
 	slots := make(map[WeekISO]*weekAllocation, len(weeks))
 	for _, w := range weeks {
@@ -744,11 +896,22 @@ func weekDiff(startWeek, endWeek WeekISO) int {
 	y1, w1 := parseISOWeek(startWeek)
 	y2, w2 := parseISOWeek(endWeek)
 
-	// Calculate total weeks from start of year 0
-	totalWeeks1 := y1*52 + w1
-	totalWeeks2 := y2*52 + w2
+	start := isoWeekStart(y1, w1)
+	end := isoWeekStart(y2, w2)
 
-	return totalWeeks2 - totalWeeks1
+	diff := end.Sub(start)
+	return int(diff / (7 * 24 * time.Hour))
+}
+
+func isoWeekStart(year, week int) time.Time {
+	// ISO week 1 always contains Jan 4. Back up to that week's Monday.
+	jan4 := time.Date(year, time.January, 4, 0, 0, 0, 0, time.UTC)
+	weekday := int(jan4.Weekday())
+	if weekday == 0 { // Sunday
+		weekday = 7
+	}
+	monday := jan4.AddDate(0, 0, 1-weekday)
+	return monday.AddDate(0, 0, (week-1)*7)
 }
 
 // min returns the smaller of two integers
@@ -757,4 +920,36 @@ func min(a, b int) int {
 		return a
 	}
 	return b
+}
+
+// CreateAllocation adds a new allocation and saves it to YAML
+func (a *App) CreateAllocation(req CreateAllocationRequest) error {
+	teamID := TeamID(req.TeamID)
+	if _, ok := a.teams[teamID]; !ok {
+		return fmt.Errorf("unknown team: %s", req.TeamID)
+	}
+
+	if _, ok := a.initiatives[InitiativeID(req.InitiativeID)]; !ok {
+		return fmt.Errorf("unknown initiative: %s", req.InitiativeID)
+	}
+
+	allocation := req.AllocationPct
+	if allocation == 0 {
+		allocation = 1.0
+	}
+
+	newAssignment := TeamAssignment{
+		InitiativeID:  InitiativeID(req.InitiativeID),
+		TeamID:        teamID,
+		StartWeek:     req.StartWeek,
+		DurationW:     req.DurationWeeks,
+		AllocationPct: allocation,
+	}
+
+	// Add to in-memory data
+	a.teamAssigns = append(a.teamAssigns, newAssignment)
+	a.assignments = deriveEngineerAssignments(a.teams, a.engineers, a.teamAssigns)
+
+	// Save to YAML file
+	return SaveDataToYAML(a.dataFile, a.initiatives, a.teams, a.engineers, a.teamAssigns)
 }
