@@ -67,6 +67,7 @@ export namespace backend {
 	    Span: number;
 	    HasEngineers: boolean;
 	    EngineerIDs: string[];
+	    Allocations: Record<string, number>;
 	
 	    static createFrom(source: any = {}) {
 	        return new InitiativeCell(source);
@@ -78,6 +79,7 @@ export namespace backend {
 	        this.Span = source["Span"];
 	        this.HasEngineers = source["HasEngineers"];
 	        this.EngineerIDs = source["EngineerIDs"];
+	        this.Allocations = source["Allocations"];
 	    }
 	}
 	export class InitiativeRow {

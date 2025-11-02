@@ -34,6 +34,7 @@ type InitiativeCell = {
   HasBar: boolean;
   HasEngineers: boolean;
   EngineerIDs: EngineerID[];
+  Allocations?: Record<EngineerID, number>; // Allocation percentage per engineer (0.0-1.0)
 };
 
 type InitiativeRow = {
@@ -69,6 +70,7 @@ export default function InitiativesView() {
             ...cell,
             HasBar: cell.HasEngineers,
             EngineerIDs: cell.EngineerIDs || [], // Ensure EngineerIDs is always an array
+            Allocations: cell.Allocations || {}, // Ensure Allocations is always present
           })),
         })),
       };
@@ -133,8 +135,10 @@ export default function InitiativesView() {
           cell.EngineerIDs.forEach((eId) => {
             const engineer = engineers[eId];
             if (engineer) {
-              // Each week span contributes engineer's SPPerWeek
-              totalAllocated += engineer.SPPerWeek * cell.Span;
+              // Get allocation percentage for this engineer (defaults to 1.0)
+              const allocationPct = cell.Allocations?.[eId] ?? 1.0;
+              // Each week span contributes engineer's SPPerWeek * allocation
+              totalAllocated += engineer.SPPerWeek * allocationPct * cell.Span;
             }
           });
         }
@@ -185,17 +189,19 @@ export default function InitiativesView() {
         return row.Cells.reduce((sum, cell) => {
           if (cell.HasEngineers) {
             return sum + cell.EngineerIDs.reduce((eSum: number, eId: string) => {
-              return eSum + (engineers[eId]?.SPPerWeek ?? 0);
+              const allocationPct = cell.Allocations?.[eId] ?? 1.0;
+              return eSum + (engineers[eId]?.SPPerWeek ?? 0) * allocationPct;
             }, 0);
           }
           return sum;
         }, 0);
       },
       (cell: InitiativeCell) => {
-        // Sum up capacity for all engineers on this initiative cell
+        // Sum up capacity for all engineers on this initiative cell with allocations
         return (cell.EngineerIDs || []).reduce((sum: number, engineerId: string) => {
           const engineer = engineers[engineerId];
-          return sum + (engineer?.SPPerWeek ?? 0);
+          const allocationPct = cell.Allocations?.[engineerId] ?? 1.0;
+          return sum + (engineer?.SPPerWeek ?? 0) * allocationPct;
         }, 0);
       }
     );
@@ -243,31 +249,40 @@ export default function InitiativesView() {
         renderBar={(initiative, cellData) => {
           const cell = cellData!;
           
-          // Calculate capacity per week
+          // Calculate capacity per week with fractional allocations
           const capacityPerWeek = cell.EngineerIDs.reduce((sum, eId) => {
             const engineer = engineers[eId];
-            return sum + (engineer?.SPPerWeek ?? 0);
+            const allocationPct = cell.Allocations?.[eId] ?? 1.0;
+            return sum + (engineer?.SPPerWeek ?? 0) * allocationPct;
           }, 0);
           
           // Calculate total capacity for the entire span
           const totalCapacity = capacityPerWeek * cell.Span;
           
           // Build label: show total capacity with per-week breakdown below
+          // Keep fractional for computation, round for display
           const label = (
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px' }}>
-              <div style={{ fontSize: '18px', fontWeight: '700' }}>{totalCapacity} SP</div>
+              <div style={{ fontSize: '18px', fontWeight: '700' }}>{Math.round(totalCapacity)} SP</div>
               {cell.Span > 1 && (
                 <div style={{ fontSize: '11px', fontWeight: '500', opacity: 0.7 }}>
-                  {capacityPerWeek} SP/wk
+                  {Math.round(capacityPerWeek)} SP/wk
                 </div>
               )}
             </div>
           );
           
-          // Build engineer details for tooltip
+          // Build engineer details for tooltip with allocation percentages
           const engineerDetails = cell.EngineerIDs.map((eId) => {
             const engineer = engineers[eId];
-            return engineer ? `${engineer.Name}: ${engineer.SPPerWeek} SP/week` : '';
+            if (!engineer) return '';
+            const allocationPct = cell.Allocations?.[eId] ?? 1.0;
+            const allocatedSP = engineer.SPPerWeek * allocationPct;
+            if (allocationPct === 1.0) {
+              return `${engineer.Name}: ${engineer.SPPerWeek} SP/week`;
+            } else {
+              return `${engineer.Name}: ${Math.round(allocatedSP)} SP/week (${Math.round(allocationPct * 100)}% of ${engineer.SPPerWeek})`;
+            }
           }).filter(Boolean);
           
           return {
@@ -279,7 +294,7 @@ export default function InitiativesView() {
               <>
                 <strong>{initiative.Name}</strong>
                 <br />
-                <strong>Total: {totalCapacity} SP ({capacityPerWeek} SP/week × {cell.Span} {cell.Span === 1 ? 'week' : 'weeks'})</strong>
+                <strong>Total: {Math.round(totalCapacity)} SP ({Math.round(capacityPerWeek)} SP/week × {cell.Span} {cell.Span === 1 ? 'week' : 'weeks'})</strong>
                 <br />
                 <br />
                 {engineerDetails.map((detail, idx) => (

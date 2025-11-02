@@ -27,10 +27,11 @@ type YAMLEngineer struct {
 }
 
 type YAMLAssignment struct {
-	InitiativeID  string `yaml:"initiative_id"`
-	EngineerID    string `yaml:"engineer_id"`
-	StartWeek     string `yaml:"start_week"`
-	DurationWeeks int    `yaml:"duration_weeks"`
+	InitiativeID  string   `yaml:"initiative_id"`
+	EngineerID    string   `yaml:"engineer_id"`
+	StartWeek     string   `yaml:"start_week"`
+	DurationWeeks int      `yaml:"duration_weeks"`
+	AllocationPct *float64 `yaml:"allocation_pct,omitempty"` // Optional, defaults to 1.0
 }
 
 type YAMLConfig struct {
@@ -88,11 +89,16 @@ func LoadDataFromYAML(filePath string) (map[InitiativeID]Initiative, []Engineer,
 	// Convert assignments
 	assignments := make([]Assignment, 0, len(yamlData.Assignments))
 	for _, ya := range yamlData.Assignments {
+		allocationPct := 1.0 // Default to 100%
+		if ya.AllocationPct != nil {
+			allocationPct = *ya.AllocationPct
+		}
 		assignments = append(assignments, Assignment{
-			InitiativeID: ya.InitiativeID,
-			EngineerID:   ya.EngineerID,
-			StartWeek:    ya.StartWeek,
-			DurationW:    ya.DurationWeeks,
+			InitiativeID:  ya.InitiativeID,
+			EngineerID:    ya.EngineerID,
+			StartWeek:     ya.StartWeek,
+			DurationW:     ya.DurationWeeks,
+			AllocationPct: allocationPct,
 		})
 	}
 

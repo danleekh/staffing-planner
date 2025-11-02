@@ -1,0 +1,112 @@
+# Example demonstrating fractional capacity allocation
+# This example shows various allocation patterns
+
+initiatives:
+  - id: iniA
+    name: Platform Migration
+    planned_start: "2025-01-06"
+    planned_end: "2025-03-14"
+    total_story_pts: 150
+
+  - id: iniB
+    name: Mobile App v2
+    planned_start: "2025-01-20"
+    planned_end: "2025-03-21"
+    total_story_pts: 120
+
+  - id: iniC
+    name: API Refactor
+    planned_start: "2025-02-10"
+    planned_end: "2025-04-04"
+    total_story_pts: 100
+
+engineers:
+  - id: e1
+    name: Alice Chen
+    capacity_name: Senior
+    sp_per_week: 25
+    competencies: [FE, API]
+
+  - id: e2
+    name: Bob Kumar
+    capacity_name: Mid
+    sp_per_week: 20
+    competencies: [API, Data]
+
+  - id: e3
+    name: Carol Davis
+    capacity_name: Senior
+    sp_per_week: 25
+    competencies: [FE, Mobile]
+
+assignments:
+  # Example 1: Alice splits 30/70 between two initiatives
+  - initiative_id: iniA
+    engineer_id: e1
+    start_week: "2025-W02"
+    duration_weeks: 8
+    allocation_pct: 0.3    # 30% = 7.5 SP/week
+
+  - initiative_id: iniB
+    engineer_id: e1
+    start_week: "2025-W02"
+    duration_weeks: 8
+    allocation_pct: 0.7    # 70% = 17.5 SP/week
+
+  # Example 2: Bob splits 30/70 between two initiatives
+  - initiative_id: iniA
+    engineer_id: e2
+    start_week: "2025-W03"
+    duration_weeks: 6
+    allocation_pct: 0.3    # 30% = 6 SP/week
+
+  - initiative_id: iniC
+    engineer_id: e2
+    start_week: "2025-W03"
+    duration_weeks: 6
+    allocation_pct: 0.7    # 70% = 14 SP/week
+
+  # Example 3: Carol works full-time on Mobile App
+  - initiative_id: iniB
+    engineer_id: e3
+    start_week: "2025-W04"
+    duration_weeks: 10
+    allocation_pct: 1.0    # 100% = 25 SP/week (can also omit this field)
+
+  # Example 4: Later, Alice transitions to another 30/70 split
+  - initiative_id: iniB
+    engineer_id: e1
+    start_week: "2025-W10"
+    duration_weeks: 4
+    allocation_pct: 0.3    # 30% = 7.5 SP/week
+
+  - initiative_id: iniC
+    engineer_id: e1
+    start_week: "2025-W10"
+    duration_weeks: 4
+    allocation_pct: 0.7    # 70% = 17.5 SP/week
+
+  # Example 5: Carol splits time 70/30 in later weeks
+  - initiative_id: iniA
+    engineer_id: e3
+    start_week: "2025-W12"
+    duration_weeks: 3
+    allocation_pct: 0.7    # 70% = 17.5 SP/week
+
+  - initiative_id: iniC
+    engineer_id: e3
+    start_week: "2025-W12"
+    duration_weeks: 3
+    allocation_pct: 0.3    # 30% = 7.5 SP/week
+
+  # Example 6: Over-allocation (will trigger warning)
+  # Uncommenting these will show validation warning
+  # - initiative_id: iniA
+  #   engineer_id: e2
+  #   start_week: "2025-W07"
+  #   duration_weeks: 3
+  #   allocation_pct: 0.7    # Bob now at 120% (50% + 70%)
+
+config:
+  start_week: "2025-W01"
+  end_week: "2025-W20"

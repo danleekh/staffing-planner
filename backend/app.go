@@ -31,10 +31,11 @@ type Engineer struct {
 }
 
 type Assignment struct {
-	InitiativeID InitiativeID
-	EngineerID   EngineerID
-	StartWeek    WeekISO // "YYYY-Www" (Mon-based)
-	DurationW    int
+	InitiativeID  InitiativeID
+	EngineerID    EngineerID
+	StartWeek     WeekISO // "YYYY-Www" (Mon-based)
+	DurationW     int
+	AllocationPct float64 // 0.0-1.0, defaults to 1.0 (100%)
 }
 
 // --- View Models ---
@@ -64,9 +65,10 @@ type SchedulePage struct {
 // Initiative View Models
 type InitiativeCell struct {
 	Week         WeekISO
-	Span         int          // How many weeks this cell spans
-	HasEngineers bool         // Are there engineers assigned?
-	EngineerIDs  []EngineerID // Which engineers (if HasEngineers=true)
+	Span         int                    // How many weeks this cell spans
+	HasEngineers bool                   // Are there engineers assigned?
+	EngineerIDs  []EngineerID           // Which engineers (if HasEngineers=true)
+	Allocations  map[EngineerID]float64 // Allocation percentage per engineer (0.0-1.0)
 }
 
 type InitiativeRow struct {
@@ -110,6 +112,10 @@ func (a *App) Startup(ctx context.Context) {
 		a.weeks = weeks
 		fmt.Printf("✅ Loaded data from %s: %d initiatives, %d engineers, %d assignments\n",
 			a.dataFile, len(initiatives), len(engineers), len(assignments))
+
+		// Validate assignments and print warnings
+		warnings := ValidateAssignments(assignments, engineers, weeks)
+		PrintWarnings(warnings)
 	}
 }
 
@@ -143,45 +149,45 @@ func (a *App) getHardcodedData() (map[InitiativeID]Initiative, []Engineer, []Ass
 	}
 	assignments := []Assignment{
 		// Platform Migration (iniA)
-		{InitiativeID: "iniA", EngineerID: "e1", StartWeek: "2025-W02", DurationW: 10},
-		{InitiativeID: "iniA", EngineerID: "e4", StartWeek: "2025-W02", DurationW: 10},
+		{InitiativeID: "iniA", EngineerID: "e1", StartWeek: "2025-W02", DurationW: 10, AllocationPct: 1.0},
+		{InitiativeID: "iniA", EngineerID: "e4", StartWeek: "2025-W02", DurationW: 10, AllocationPct: 1.0},
 
 		// Mobile App v2 (iniB)
-		{InitiativeID: "iniB", EngineerID: "e3", StartWeek: "2025-W04", DurationW: 12},
-		{InitiativeID: "iniB", EngineerID: "e1", StartWeek: "2025-W12", DurationW: 4},
+		{InitiativeID: "iniB", EngineerID: "e3", StartWeek: "2025-W04", DurationW: 12, AllocationPct: 1.0},
+		{InitiativeID: "iniB", EngineerID: "e1", StartWeek: "2025-W12", DurationW: 4, AllocationPct: 1.0},
 
 		// API Refactor (iniC)
-		{InitiativeID: "iniC", EngineerID: "e2", StartWeek: "2025-W07", DurationW: 8},
-		{InitiativeID: "iniC", EngineerID: "e4", StartWeek: "2025-W12", DurationW: 3},
+		{InitiativeID: "iniC", EngineerID: "e2", StartWeek: "2025-W07", DurationW: 8, AllocationPct: 1.0},
+		{InitiativeID: "iniC", EngineerID: "e4", StartWeek: "2025-W12", DurationW: 3, AllocationPct: 1.0},
 
 		// Analytics Dashboard (iniD)
-		{InitiativeID: "iniD", EngineerID: "e5", StartWeek: "2025-W12", DurationW: 12},
-		{InitiativeID: "iniD", EngineerID: "e1", StartWeek: "2025-W16", DurationW: 8},
+		{InitiativeID: "iniD", EngineerID: "e5", StartWeek: "2025-W12", DurationW: 12, AllocationPct: 1.0},
+		{InitiativeID: "iniD", EngineerID: "e1", StartWeek: "2025-W16", DurationW: 8, AllocationPct: 1.0},
 
 		// Security Audit (iniE)
-		{InitiativeID: "iniE", EngineerID: "e2", StartWeek: "2025-W16", DurationW: 11},
-		{InitiativeID: "iniE", EngineerID: "e4", StartWeek: "2025-W16", DurationW: 11},
+		{InitiativeID: "iniE", EngineerID: "e2", StartWeek: "2025-W16", DurationW: 11, AllocationPct: 1.0},
+		{InitiativeID: "iniE", EngineerID: "e4", StartWeek: "2025-W16", DurationW: 11, AllocationPct: 1.0},
 
 		// Performance Optimization (iniF)
-		{InitiativeID: "iniF", EngineerID: "e3", StartWeek: "2025-W20", DurationW: 12},
-		{InitiativeID: "iniF", EngineerID: "e1", StartWeek: "2025-W24", DurationW: 8},
-		{InitiativeID: "iniF", EngineerID: "e6", StartWeek: "2025-W22", DurationW: 4},
+		{InitiativeID: "iniF", EngineerID: "e3", StartWeek: "2025-W20", DurationW: 12, AllocationPct: 1.0},
+		{InitiativeID: "iniF", EngineerID: "e1", StartWeek: "2025-W24", DurationW: 8, AllocationPct: 1.0},
+		{InitiativeID: "iniF", EngineerID: "e6", StartWeek: "2025-W22", DurationW: 4, AllocationPct: 1.0},
 
 		// User Onboarding Flow (iniG)
-		{InitiativeID: "iniG", EngineerID: "e2", StartWeek: "2025-W28", DurationW: 10},
-		{InitiativeID: "iniG", EngineerID: "e4", StartWeek: "2025-W28", DurationW: 10},
+		{InitiativeID: "iniG", EngineerID: "e2", StartWeek: "2025-W28", DurationW: 10, AllocationPct: 1.0},
+		{InitiativeID: "iniG", EngineerID: "e4", StartWeek: "2025-W28", DurationW: 10, AllocationPct: 1.0},
 
 		// Payment Integration (iniH)
-		{InitiativeID: "iniH", EngineerID: "e1", StartWeek: "2025-W32", DurationW: 11},
-		{InitiativeID: "iniH", EngineerID: "e3", StartWeek: "2025-W32", DurationW: 11},
+		{InitiativeID: "iniH", EngineerID: "e1", StartWeek: "2025-W32", DurationW: 11, AllocationPct: 1.0},
+		{InitiativeID: "iniH", EngineerID: "e3", StartWeek: "2025-W32", DurationW: 11, AllocationPct: 1.0},
 
 		// ML Recommendations (iniI)
-		{InitiativeID: "iniI", EngineerID: "e5", StartWeek: "2025-W24", DurationW: 12},
-		{InitiativeID: "iniI", EngineerID: "e2", StartWeek: "2025-W38", DurationW: 8},
+		{InitiativeID: "iniI", EngineerID: "e5", StartWeek: "2025-W24", DurationW: 12, AllocationPct: 1.0},
+		{InitiativeID: "iniI", EngineerID: "e2", StartWeek: "2025-W38", DurationW: 8, AllocationPct: 1.0},
 
 		// Infrastructure Upgrade (iniJ)
-		{InitiativeID: "iniJ", EngineerID: "e4", StartWeek: "2025-W38", DurationW: 11},
-		{InitiativeID: "iniJ", EngineerID: "e5", StartWeek: "2025-W36", DurationW: 13},
+		{InitiativeID: "iniJ", EngineerID: "e4", StartWeek: "2025-W38", DurationW: 11, AllocationPct: 1.0},
+		{InitiativeID: "iniJ", EngineerID: "e5", StartWeek: "2025-W36", DurationW: 13, AllocationPct: 1.0},
 	}
 	weeks := WeeksBetween("2025-W01", "2025-W52")
 	return initiatives, engineers, assignments, weeks
@@ -284,12 +290,21 @@ func indexOf(xs []string, v string) int {
 	return -1
 }
 
+type weekAllocation struct {
+	engineerIDs []EngineerID
+	allocations map[EngineerID]float64
+}
+
 func buildInitiativeRowCells(initiativeID InitiativeID, weeks []WeekISO, assigns []Assignment) []InitiativeCell {
-	// Map each week to the engineers working on this initiative
-	slots := make(map[WeekISO][]EngineerID, len(weeks))
+	// Map each week to the engineers working on this initiative with their allocations
+	slots := make(map[WeekISO]*weekAllocation, len(weeks))
 	for _, w := range weeks {
-		slots[w] = []EngineerID{}
+		slots[w] = &weekAllocation{
+			engineerIDs: []EngineerID{},
+			allocations: make(map[EngineerID]float64),
+		}
 	}
+
 	for _, a := range assigns {
 		if a.InitiativeID != initiativeID {
 			continue
@@ -300,32 +315,67 @@ func buildInitiativeRowCells(initiativeID InitiativeID, weeks []WeekISO, assigns
 		}
 		for i := 0; i < a.DurationW && startIdx+i < len(weeks); i++ {
 			w := weeks[startIdx+i]
-			slots[w] = append(slots[w], a.EngineerID)
+			// Check if engineer already in this week (shouldn't happen but handle gracefully)
+			if _, exists := slots[w].allocations[a.EngineerID]; !exists {
+				slots[w].engineerIDs = append(slots[w].engineerIDs, a.EngineerID)
+			}
+			// For multiple assignments to same initiative/week, sum allocations
+			slots[w].allocations[a.EngineerID] += a.AllocationPct
 		}
 	}
 
 	var cells []InitiativeCell
 	for i := 0; i < len(weeks); {
 		w := weeks[i]
-		engIDs := slots[w]
-		if len(engIDs) == 0 {
-			cells = append(cells, InitiativeCell{Week: w, HasEngineers: false, Span: 1, EngineerIDs: []EngineerID{}})
+		alloc := slots[w]
+		if len(alloc.engineerIDs) == 0 {
+			cells = append(cells, InitiativeCell{
+				Week:         w,
+				HasEngineers: false,
+				Span:         1,
+				EngineerIDs:  []EngineerID{},
+				Allocations:  make(map[EngineerID]float64),
+			})
 			i++
 			continue
 		}
-		// Look ahead for consecutive weeks with same engineer set
+		// Look ahead for consecutive weeks with same engineer set and allocations
 		span := 1
 		for i+span < len(weeks) {
 			next := weeks[i+span]
-			if !sameEngineerSet(slots[next], engIDs) {
+			if !sameAllocation(slots[next], alloc) {
 				break
 			}
 			span++
 		}
-		cells = append(cells, InitiativeCell{Week: w, HasEngineers: true, Span: span, EngineerIDs: engIDs})
+		cells = append(cells, InitiativeCell{
+			Week:         w,
+			HasEngineers: true,
+			Span:         span,
+			EngineerIDs:  alloc.engineerIDs,
+			Allocations:  alloc.allocations,
+		})
 		i += span
 	}
 	return cells
+}
+
+func sameAllocation(a, b *weekAllocation) bool {
+	if len(a.engineerIDs) != len(b.engineerIDs) {
+		return false
+	}
+	if len(a.engineerIDs) == 0 {
+		return true
+	}
+	// Check if all engineers and their allocations match
+	for _, id := range a.engineerIDs {
+		allocA, existsA := a.allocations[id]
+		allocB, existsB := b.allocations[id]
+		if !existsA || !existsB || allocA != allocB {
+			return false
+		}
+	}
+	return true
 }
 
 func sameEngineerSet(a, b []EngineerID) bool {

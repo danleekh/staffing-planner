@@ -52,12 +52,35 @@ assignments:
     engineer_id: e1                 # Engineer ID (must match engineers)
     start_week: "2025-W02"          # ISO week format (YYYY-Www)
     duration_weeks: 10              # Number of weeks assigned
+    allocation_pct: 1.0             # Optional: Allocation percentage (0.0-1.0, defaults to 1.0)
 ```
 
 **Week format:** ISO 8601 week format `YYYY-Www` where:
 - `YYYY` is the year
 - `Www` is the week number (01-53)
 - Example: `2025-W02` is the second week of 2025
+
+**Allocation Percentage:**
+- `allocation_pct` is optional and defaults to `1.0` (100%) if omitted
+- Value must be between `0.0` and `1.0`
+- Allows fractional time allocation (e.g., `0.5` = 50%, `0.25` = 25%)
+- Multiple assignments to the same engineer in the same week enable split allocations
+
+**Example: Split Allocation**
+```yaml
+# Engineer works 60% on Platform Migration, 40% on Mobile App
+- initiative_id: iniA
+  engineer_id: e1
+  start_week: "2025-W02"
+  duration_weeks: 10
+  allocation_pct: 0.6
+
+- initiative_id: iniB
+  engineer_id: e1
+  start_week: "2025-W02"
+  duration_weeks: 10
+  allocation_pct: 0.4
+```
 
 ### 4. Configuration
 
@@ -86,6 +109,15 @@ The application will:
 - Load this file on startup
 - Fall back to hardcoded data if the file is missing or invalid
 - Log success or error messages to the console
+- Validate assignment allocations and warn about issues:
+  - **Over-allocation**: When an engineer is allocated >100% in any week (warning)
+  - **Invalid percentage**: When `allocation_pct` is outside 0.0-1.0 range (error)
+
+**Example warnings:**
+```
+⚠️  Found 1 validation warning(s):
+  1. ⚠️ [over_allocation] Alice Chen is over-allocated in week 2025-W05: 120%
+```
 
 ## Notes
 
