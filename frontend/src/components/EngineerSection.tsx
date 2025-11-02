@@ -1,11 +1,12 @@
 import InitiativeRow from "./InitiativeRow";
-import { EngineerInfo, InitiativeBar } from "./types";
+import { EngineerInfo, InitiativeBar, EngineerTotal } from "./types";
 
 type EngineerSectionProps = {
   engineer: EngineerInfo;
   bars: InitiativeBar[];
   weeks: string[];
   colorMap: Record<string, { bg: string; text: string }>;
+  total?: EngineerTotal;
 };
 
 export default function EngineerSection({
@@ -13,6 +14,7 @@ export default function EngineerSection({
   bars,
   weeks,
   colorMap,
+  total,
 }: EngineerSectionProps) {
   if (bars.length === 0) {
     return null;
@@ -38,8 +40,18 @@ export default function EngineerSection({
                 {engineer.CapacityName} · {engineer.SPPerWeek} SP/wk
               </span>
             </div>
-            <div style={{ fontSize: "13px", color: "#666", fontWeight: 400 }}>
-              {bars.length} {bars.length === 1 ? "initiative" : "initiatives"}
+            <div style={{ fontSize: "13px", color: "#666", fontWeight: 400, display: "flex", gap: "16px" }}>
+              <span>{bars.length} {bars.length === 1 ? "initiative" : "initiatives"}</span>
+              {total && (
+                <>
+                  <span>·</span>
+                  <span>{total.WeeksWithWork} weeks</span>
+                  <span>·</span>
+                  <span>{Math.round(total.TotalSP)} SP total</span>
+                  <span>·</span>
+                  <span>{Math.round(total.AverageAllocation * 100)}% avg allocation</span>
+                </>
+              )}
             </div>
           </div>
         </td>

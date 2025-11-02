@@ -35,3 +35,15 @@ export interface InitiativeBar {
   AllocatedSPPerWeek: number;
   TotalAllocatedSP: number;
 }
+
+export interface WeeklyTotal {
+  Week: WeekISO;
+  AllocationPct: number; // Total allocation percentage for this week
+  TotalSP: number; // Total SP allocated for this week
+}
+
+export interface EngineerTotal {
+  TotalSP: number; // Total SP across all weeks
+  AverageAllocation: number; // Average allocation percentage
+  WeeksWithWork: number; // Number of weeks with assignments
+}

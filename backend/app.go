@@ -129,10 +129,24 @@ type EngineerRow struct {
 	InitiativeBars []InitiativeBar
 }
 
+type WeeklyTotal struct {
+	Week          WeekISO
+	AllocationPct float64 // Total allocation percentage for this week
+	TotalSP       float64 // Total SP allocated for this week
+}
+
+type EngineerTotal struct {
+	TotalSP           float64 // Total SP across all weeks
+	AverageAllocation float64 // Average allocation percentage
+	WeeksWithWork     int     // Number of weeks with assignments
+}
+
 type EngineerScheduleView struct {
-	Weeks        []WeekISO
-	Engineers    []EngineerInfo
-	EngineerRows []EngineerRow
+	Weeks          []WeekISO
+	Engineers      []EngineerInfo
+	EngineerRows   []EngineerRow
+	EngineerTotals map[EngineerID]EngineerTotal // Per-engineer totals
+	WeeklyTotals   []WeeklyTotal                // Grand totals per week
 }
 
 type App struct {
@@ -315,8 +329,16 @@ func (a *App) GetEngineerScheduleView() (*EngineerScheduleView, error) {
 		}
 	}
 
-	// Build rows for each engineer
+	// Build rows for each engineer and track weekly allocations
 	var rows []EngineerRow
+	weeklyAllocations := make(map[WeekISO]map[EngineerID]float64) // week -> engineer -> allocation%
+	weeklyTotals := make(map[WeekISO]float64)                     // week -> total SP
+
+	// Initialize weekly maps
+	for _, w := range weeks {
+		weeklyAllocations[w] = make(map[EngineerID]float64)
+	}
+
 	for _, eng := range engineers {
 		// Find all assignments for this engineer
 		var bars []InitiativeBar
@@ -361,6 +383,13 @@ func (a *App) GetEngineerScheduleView() (*EngineerScheduleView, error) {
 			allocatedSPPerWeek := float64(eng.SPPerWeek) * allocationPct
 			totalAllocatedSP := allocatedSPPerWeek * float64(assignDuration)
 
+			// Track weekly allocations for this assignment
+			for i := assignStartIdx; i <= assignEndIdx; i++ {
+				week := weeks[i]
+				weeklyAllocations[week][eng.ID] += allocationPct
+				weeklyTotals[week] += allocatedSPPerWeek
+			}
+
 			// Create initiative bar
 			bar := InitiativeBar{
 				InitiativeID:        assignment.InitiativeID,
@@ -397,10 +426,62 @@ func (a *App) GetEngineerScheduleView() (*EngineerScheduleView, error) {
 		rows = append(rows, row)
 	}
 
+	// Calculate per-engineer totals
+	engineerTotals := make(map[EngineerID]EngineerTotal)
+	for _, eng := range engineers {
+		var totalSP float64
+		var totalAllocation float64
+		var weeksWithWork int
+
+		for _, w := range weeks {
+			if alloc, exists := weeklyAllocations[w][eng.ID]; exists && alloc > 0 {
+				totalSP += weeklyTotals[w]
+				totalAllocation += alloc
+				weeksWithWork++
+			}
+		}
+
+		avgAllocation := 0.0
+		if weeksWithWork > 0 {
+			avgAllocation = totalAllocation / float64(weeksWithWork)
+		}
+
+		engineerTotals[eng.ID] = EngineerTotal{
+			TotalSP:           totalSP,
+			AverageAllocation: avgAllocation,
+			WeeksWithWork:     weeksWithWork,
+		}
+	}
+
+	// Build weekly totals array
+	var weeklyTotalsArray []WeeklyTotal
+
+	// Calculate total available capacity per week
+	totalCapacityPerWeek := 0.0
+	for _, eng := range engineers {
+		totalCapacityPerWeek += float64(eng.SPPerWeek)
+	}
+
+	for _, w := range weeks {
+		allocatedSP := weeklyTotals[w]
+		allocationPct := 0.0
+		if totalCapacityPerWeek > 0 {
+			allocationPct = allocatedSP / totalCapacityPerWeek
+		}
+
+		weeklyTotalsArray = append(weeklyTotalsArray, WeeklyTotal{
+			Week:          w,
+			AllocationPct: allocationPct,
+			TotalSP:       allocatedSP,
+		})
+	}
+
 	return &EngineerScheduleView{
-		Weeks:        weeks,
-		Engineers:    engineerInfos,
-		EngineerRows: rows,
+		Weeks:          weeks,
+		Engineers:      engineerInfos,
+		EngineerRows:   rows,
+		EngineerTotals: engineerTotals,
+		WeeklyTotals:   weeklyTotalsArray,
 	}, nil
 }
 

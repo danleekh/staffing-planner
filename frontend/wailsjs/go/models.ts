@@ -160,10 +160,44 @@ export namespace backend {
 		    return a;
 		}
 	}
+	export class WeeklyTotal {
+	    Week: string;
+	    AllocationPct: number;
+	    TotalSP: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new WeeklyTotal(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.Week = source["Week"];
+	        this.AllocationPct = source["AllocationPct"];
+	        this.TotalSP = source["TotalSP"];
+	    }
+	}
+	export class EngineerTotal {
+	    TotalSP: number;
+	    AverageAllocation: number;
+	    WeeksWithWork: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new EngineerTotal(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.TotalSP = source["TotalSP"];
+	        this.AverageAllocation = source["AverageAllocation"];
+	        this.WeeksWithWork = source["WeeksWithWork"];
+	    }
+	}
 	export class EngineerScheduleView {
 	    Weeks: string[];
 	    Engineers: EngineerInfo[];
 	    EngineerRows: EngineerRow[];
+	    EngineerTotals: Record<string, EngineerTotal>;
+	    WeeklyTotals: WeeklyTotal[];
 	
 	    static createFrom(source: any = {}) {
 	        return new EngineerScheduleView(source);
@@ -174,6 +208,8 @@ export namespace backend {
 	        this.Weeks = source["Weeks"];
 	        this.Engineers = this.convertValues(source["Engineers"], EngineerInfo);
 	        this.EngineerRows = this.convertValues(source["EngineerRows"], EngineerRow);
+	        this.EngineerTotals = this.convertValues(source["EngineerTotals"], EngineerTotal, true);
+	        this.WeeklyTotals = this.convertValues(source["WeeklyTotals"], WeeklyTotal);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -194,6 +230,7 @@ export namespace backend {
 		    return a;
 		}
 	}
+	
 	export class Initiative {
 	    ID: string;
 	    Name: string;
