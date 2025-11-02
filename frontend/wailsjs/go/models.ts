@@ -5,6 +5,7 @@ export namespace backend {
 	    Span: number;
 	    HasBar: boolean;
 	    InitiativeID: string;
+	    AllocationPct: number;
 	
 	    static createFrom(source: any = {}) {
 	        return new Cell(source);
@@ -16,6 +17,7 @@ export namespace backend {
 	        this.Span = source["Span"];
 	        this.HasBar = source["HasBar"];
 	        this.InitiativeID = source["InitiativeID"];
+	        this.AllocationPct = source["AllocationPct"];
 	    }
 	}
 	export class Engineer {

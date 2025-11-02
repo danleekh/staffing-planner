@@ -281,7 +281,8 @@ export default function InitiativesView() {
             if (allocationPct === 1.0) {
               return `${engineer.Name}: ${engineer.SPPerWeek} SP/week`;
             } else {
-              return `${engineer.Name}: ${Math.round(allocatedSP)} SP/week (${Math.round(allocationPct * 100)}% of ${engineer.SPPerWeek})`;
+              // Show fractional values (e.g., 7.5 SP instead of 8 SP)
+              return `${engineer.Name}: ${allocatedSP} SP/week (${Math.round(allocationPct * 100)}% of ${engineer.SPPerWeek})`;
             }
           }).filter(Boolean);
           
@@ -294,7 +295,7 @@ export default function InitiativesView() {
               <>
                 <strong>{initiative.Name}</strong>
                 <br />
-                <strong>Total: {Math.round(totalCapacity)} SP ({Math.round(capacityPerWeek)} SP/week × {cell.Span} {cell.Span === 1 ? 'week' : 'weeks'})</strong>
+                <strong>Total: {totalCapacity} SP ({capacityPerWeek} SP/week × {cell.Span} {cell.Span === 1 ? 'week' : 'weeks'})</strong>
                 <br />
                 <br />
                 {engineerDetails.map((detail, idx) => (

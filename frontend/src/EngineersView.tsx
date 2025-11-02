@@ -32,6 +32,7 @@ type Cell = {
   Span: number;
   HasBar: boolean;
   InitiativeID: InitiativeID;
+  AllocationPct: number; // 0.0-1.0
 };
 
 type Row = {
@@ -153,6 +154,9 @@ export default function EngineersView() {
         renderBar={(engineer, cellData) => {
           const cell = cellData!;
           const initiative = initiatives[cell.InitiativeID];
+          const allocationPct = cell.AllocationPct || 1.0;
+          const allocatedSP = engineer.SPPerWeek * allocationPct;
+          
           return {
             style: {
               background: iniColors[cell.InitiativeID]?.bg,
@@ -163,7 +167,17 @@ export default function EngineersView() {
               <>
                 <strong>{initiative?.Name}</strong>
                 <br />
-                SP: {initiative?.TotalStoryPts}
+                Initiative Total SP: {initiative?.TotalStoryPts}
+                <br />
+                <br />
+                <strong>{engineer.Name}'s Allocation:</strong>
+                <br />
+                {allocationPct === 1.0 ? (
+                  `${engineer.SPPerWeek} SP/week (100%)`
+                ) : (
+                  `${allocatedSP} SP/week (${Math.round(allocationPct * 100)}% of ${engineer.SPPerWeek})`
+                )}
+                <br />
                 <br />
                 Planned: {initiative?.PlannedStart} → {initiative?.PlannedEnd}
                 {initiative?.HardDeadline && (

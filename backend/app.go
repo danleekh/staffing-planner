@@ -45,10 +45,11 @@ type Assignment struct {
 
 // Engineer View Models
 type Cell struct {
-	Week         WeekISO
-	Span         int          // How many weeks this cell spans
-	HasBar       bool         // Does this cell have an initiative bar?
-	InitiativeID InitiativeID // Which initiative (if HasBar=true)
+	Week          WeekISO
+	Span          int          // How many weeks this cell spans
+	HasBar        bool         // Does this cell have an initiative bar?
+	InitiativeID  InitiativeID // Which initiative (if HasBar=true)
+	AllocationPct float64      // Allocation percentage (0.0-1.0)
 }
 
 type Row struct {
@@ -238,8 +239,13 @@ func (a *App) GetInitiativesView() (*InitiativesPage, error) {
 
 func ptr(s string) *string { return &s }
 
+type cellSlot struct {
+	initiativeID  *InitiativeID
+	allocationPct float64
+}
+
 func buildRowCells(engineerID EngineerID, weeks []WeekISO, assigns []Assignment) []Cell {
-	slots := make(map[WeekISO]*InitiativeID, len(weeks))
+	slots := make(map[WeekISO]*cellSlot, len(weeks))
 	for _, w := range weeks {
 		slots[w] = nil
 	}
@@ -251,31 +257,48 @@ func buildRowCells(engineerID EngineerID, weeks []WeekISO, assigns []Assignment)
 		if startIdx < 0 {
 			continue
 		}
+		alloc := a.AllocationPct
+		if alloc == 0 {
+			alloc = 1.0 // default to 100%
+		}
 		for i := 0; i < a.DurationW && startIdx+i < len(weeks); i++ {
 			w := weeks[startIdx+i]
 			id := a.InitiativeID
-			slots[w] = &id
+			slots[w] = &cellSlot{
+				initiativeID:  &id,
+				allocationPct: alloc,
+			}
 		}
 	}
 
 	var cells []Cell
 	for i := 0; i < len(weeks); {
 		w := weeks[i]
-		idPtr := slots[w]
-		if idPtr == nil {
+		slot := slots[w]
+		if slot == nil || slot.initiativeID == nil {
 			cells = append(cells, Cell{Week: w, HasBar: false, Span: 1})
 			i++
 			continue
 		}
+		// Look ahead for consecutive weeks with same initiative and allocation
 		span := 1
 		for i+span < len(weeks) {
 			next := weeks[i+span]
-			if slots[next] == nil || *slots[next] != *idPtr {
+			nextSlot := slots[next]
+			if nextSlot == nil || nextSlot.initiativeID == nil ||
+				*nextSlot.initiativeID != *slot.initiativeID ||
+				nextSlot.allocationPct != slot.allocationPct {
 				break
 			}
 			span++
 		}
-		cells = append(cells, Cell{Week: w, HasBar: true, Span: span, InitiativeID: *idPtr})
+		cells = append(cells, Cell{
+			Week:          w,
+			HasBar:        true,
+			Span:          span,
+			InitiativeID:  *slot.initiativeID,
+			AllocationPct: slot.allocationPct,
+		})
 		i += span
 	}
 	return cells
