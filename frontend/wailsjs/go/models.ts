@@ -70,6 +70,130 @@ export namespace backend {
 	        this.Competencies = source["Competencies"];
 	    }
 	}
+	export class EngineerInfo {
+	    ID: string;
+	    Name: string;
+	    CapacityName: string;
+	    SPPerWeek: number;
+	    Competencies: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new EngineerInfo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.ID = source["ID"];
+	        this.Name = source["Name"];
+	        this.CapacityName = source["CapacityName"];
+	        this.SPPerWeek = source["SPPerWeek"];
+	        this.Competencies = source["Competencies"];
+	    }
+	}
+	export class InitiativeBar {
+	    InitiativeID: string;
+	    InitiativeName: string;
+	    InitiativeTotalSP: number;
+	    InitiativeStartWeek: string;
+	    InitiativeEndWeek: string;
+	    InitiativeDuration: number;
+	    AssignmentStartWeek: string;
+	    AssignmentEndWeek: string;
+	    AssignmentDuration: number;
+	    AllocationPct: number;
+	    OffsetFromStart: number;
+	    OffsetFromEnd: number;
+	    AllocatedSPPerWeek: number;
+	    TotalAllocatedSP: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new InitiativeBar(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.InitiativeID = source["InitiativeID"];
+	        this.InitiativeName = source["InitiativeName"];
+	        this.InitiativeTotalSP = source["InitiativeTotalSP"];
+	        this.InitiativeStartWeek = source["InitiativeStartWeek"];
+	        this.InitiativeEndWeek = source["InitiativeEndWeek"];
+	        this.InitiativeDuration = source["InitiativeDuration"];
+	        this.AssignmentStartWeek = source["AssignmentStartWeek"];
+	        this.AssignmentEndWeek = source["AssignmentEndWeek"];
+	        this.AssignmentDuration = source["AssignmentDuration"];
+	        this.AllocationPct = source["AllocationPct"];
+	        this.OffsetFromStart = source["OffsetFromStart"];
+	        this.OffsetFromEnd = source["OffsetFromEnd"];
+	        this.AllocatedSPPerWeek = source["AllocatedSPPerWeek"];
+	        this.TotalAllocatedSP = source["TotalAllocatedSP"];
+	    }
+	}
+	export class EngineerRow {
+	    Engineer: EngineerInfo;
+	    InitiativeBars: InitiativeBar[];
+	
+	    static createFrom(source: any = {}) {
+	        return new EngineerRow(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.Engineer = this.convertValues(source["Engineer"], EngineerInfo);
+	        this.InitiativeBars = this.convertValues(source["InitiativeBars"], InitiativeBar);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class EngineerScheduleView {
+	    Weeks: string[];
+	    Engineers: EngineerInfo[];
+	    EngineerRows: EngineerRow[];
+	
+	    static createFrom(source: any = {}) {
+	        return new EngineerScheduleView(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.Weeks = source["Weeks"];
+	        this.Engineers = this.convertValues(source["Engineers"], EngineerInfo);
+	        this.EngineerRows = this.convertValues(source["EngineerRows"], EngineerRow);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class Initiative {
 	    ID: string;
 	    Name: string;
@@ -94,6 +218,7 @@ export namespace backend {
 	        this.TotalStoryPts = source["TotalStoryPts"];
 	    }
 	}
+	
 	export class InitiativeCell {
 	    Week: string;
 	    Span: number;

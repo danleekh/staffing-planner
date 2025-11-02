@@ -87,6 +87,54 @@ type InitiativesPage struct {
 	Engineers map[EngineerID]Engineer
 }
 
+// --- Engineer Initiative View Models ---
+// New view model with pre-calculated positions for rendering
+
+type EngineerInfo struct {
+	ID           EngineerID
+	Name         string
+	CapacityName string
+	SPPerWeek    int
+	Competencies []string
+}
+
+type InitiativeBar struct {
+	// Initiative metadata
+	InitiativeID      InitiativeID
+	InitiativeName    string
+	InitiativeTotalSP int
+
+	// Timeline info (in weeks)
+	InitiativeStartWeek WeekISO
+	InitiativeEndWeek   WeekISO
+	InitiativeDuration  int
+
+	// Engineer's assignment info
+	AssignmentStartWeek WeekISO
+	AssignmentEndWeek   WeekISO
+	AssignmentDuration  int
+	AllocationPct       float64
+
+	// Position info for rendering
+	OffsetFromStart int // Weeks between initiative start and assignment start
+	OffsetFromEnd   int // Weeks between assignment end and initiative end
+
+	// Derived values
+	AllocatedSPPerWeek float64
+	TotalAllocatedSP   float64
+}
+
+type EngineerRow struct {
+	Engineer       EngineerInfo
+	InitiativeBars []InitiativeBar
+}
+
+type EngineerScheduleView struct {
+	Weeks        []WeekISO
+	Engineers    []EngineerInfo
+	EngineerRows []EngineerRow
+}
+
 type App struct {
 	ctx         context.Context
 	dataFile    string
@@ -248,6 +296,111 @@ func (a *App) GetInitiativesView() (*InitiativesPage, error) {
 		Weeks:     weeks,
 		Rows:      rows,
 		Engineers: engMap,
+	}, nil
+}
+
+// GetEngineerScheduleView returns the new engineer-initiative view with pre-calculated positions
+func (a *App) GetEngineerScheduleView() (*EngineerScheduleView, error) {
+	initiatives, engineers, assignments, weeks := a.getData()
+
+	// Build engineer info list
+	engineerInfos := make([]EngineerInfo, len(engineers))
+	for i, e := range engineers {
+		engineerInfos[i] = EngineerInfo{
+			ID:           e.ID,
+			Name:         e.Name,
+			CapacityName: e.CapacityName,
+			SPPerWeek:    e.SPPerWeek,
+			Competencies: e.Competencies,
+		}
+	}
+
+	// Build rows for each engineer
+	var rows []EngineerRow
+	for _, eng := range engineers {
+		// Find all assignments for this engineer
+		var bars []InitiativeBar
+		for _, assignment := range assignments {
+			if assignment.EngineerID != eng.ID {
+				continue
+			}
+
+			// Get initiative info
+			initiative, exists := initiatives[assignment.InitiativeID]
+			if !exists {
+				continue
+			}
+
+			// Calculate allocation (default to 1.0 if 0)
+			allocationPct := assignment.AllocationPct
+			if allocationPct == 0 {
+				allocationPct = 1.0
+			}
+
+			// Convert dates to weeks
+			iniStartWeek := dateToWeek(initiative.PlannedStart)
+			iniEndWeek := dateToWeek(initiative.PlannedEnd)
+
+			// Calculate assignment end week
+			assignStartIdx := indexOf(weeks, assignment.StartWeek)
+			if assignStartIdx < 0 {
+				continue
+			}
+			assignEndIdx := min(assignStartIdx+assignment.DurationW-1, len(weeks)-1)
+			assignEndWeek := weeks[assignEndIdx]
+
+			// Calculate durations
+			iniDuration := weekDiff(iniStartWeek, iniEndWeek) + 1
+			assignDuration := assignment.DurationW
+
+			// Calculate offsets
+			offsetFromStart := weekDiff(iniStartWeek, assignment.StartWeek)
+			offsetFromEnd := weekDiff(assignEndWeek, iniEndWeek)
+
+			// Calculate derived values
+			allocatedSPPerWeek := float64(eng.SPPerWeek) * allocationPct
+			totalAllocatedSP := allocatedSPPerWeek * float64(assignDuration)
+
+			// Create initiative bar
+			bar := InitiativeBar{
+				InitiativeID:        assignment.InitiativeID,
+				InitiativeName:      initiative.Name,
+				InitiativeTotalSP:   initiative.TotalStoryPts,
+				InitiativeStartWeek: iniStartWeek,
+				InitiativeEndWeek:   iniEndWeek,
+				InitiativeDuration:  iniDuration,
+				AssignmentStartWeek: assignment.StartWeek,
+				AssignmentEndWeek:   assignEndWeek,
+				AssignmentDuration:  assignDuration,
+				AllocationPct:       allocationPct,
+				OffsetFromStart:     offsetFromStart,
+				OffsetFromEnd:       offsetFromEnd,
+				AllocatedSPPerWeek:  allocatedSPPerWeek,
+				TotalAllocatedSP:    totalAllocatedSP,
+			}
+
+			bars = append(bars, bar)
+		}
+
+		// Create engineer row
+		row := EngineerRow{
+			Engineer: EngineerInfo{
+				ID:           eng.ID,
+				Name:         eng.Name,
+				CapacityName: eng.CapacityName,
+				SPPerWeek:    eng.SPPerWeek,
+				Competencies: eng.Competencies,
+			},
+			InitiativeBars: bars,
+		}
+
+		rows = append(rows, row)
+	}
+
+	return &EngineerScheduleView{
+		Weeks:        weeks,
+		Engineers:    engineerInfos,
+		EngineerRows: rows,
 	}, nil
 }
 
@@ -492,4 +645,35 @@ func weeksInISOYear(year int) int {
 	d := time.Date(year, time.December, 28, 0, 0, 0, 0, time.UTC)
 	_, week := d.ISOWeek()
 	return week
+}
+
+// dateToWeek converts an ISO date string (YYYY-MM-DD) to ISO week format (YYYY-Www)
+func dateToWeek(dateStr string) WeekISO {
+	t, err := time.Parse("2006-01-02", dateStr)
+	if err != nil {
+		return ""
+	}
+	year, week := t.ISOWeek()
+	return fmt.Sprintf("%04d-W%02d", year, week)
+}
+
+// weekDiff calculates the number of weeks between two ISO week strings
+// Returns negative if endWeek is before startWeek
+func weekDiff(startWeek, endWeek WeekISO) int {
+	y1, w1 := parseISOWeek(startWeek)
+	y2, w2 := parseISOWeek(endWeek)
+
+	// Calculate total weeks from start of year 0
+	totalWeeks1 := y1*52 + w1
+	totalWeeks2 := y2*52 + w2
+
+	return totalWeeks2 - totalWeeks1
+}
+
+// min returns the smaller of two integers
+func min(a, b int) int {
+	if a < b {
+		return a
+	}
+	return b
 }

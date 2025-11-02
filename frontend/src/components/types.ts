@@ -1,0 +1,37 @@
+export type WeekISO = string;
+export type InitiativeID = string;
+export type EngineerID = string;
+
+export interface EngineerInfo {
+  ID: EngineerID;
+  Name: string;
+  CapacityName: string;
+  SPPerWeek: number;
+  Competencies: string[];
+}
+
+export interface InitiativeBar {
+  // Initiative metadata
+  InitiativeID: InitiativeID;
+  InitiativeName: string;
+  InitiativeTotalSP: number;
+
+  // Timeline (in weeks)
+  InitiativeStartWeek: WeekISO;
+  InitiativeEndWeek: WeekISO;
+  InitiativeDuration: number;
+
+  // Assignment
+  AssignmentStartWeek: WeekISO;
+  AssignmentEndWeek: WeekISO;
+  AssignmentDuration: number;
+  AllocationPct: number;
+
+  // Position
+  OffsetFromStart: number;
+  OffsetFromEnd: number;
+
+  // Derived
+  AllocatedSPPerWeek: number;
+  TotalAllocatedSP: number;
+}
