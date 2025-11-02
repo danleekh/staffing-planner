@@ -27,12 +27,16 @@ type Engineer = {
   Competencies: string[];
 };
 
+type BarData = {
+  InitiativeID: InitiativeID;
+  AllocationPct: number; // 0.0-1.0
+};
+
 type Cell = {
   Week: WeekISO;
   Span: number;
   HasBar: boolean;
-  InitiativeID: InitiativeID;
-  AllocationPct: number; // 0.0-1.0
+  Bars: BarData[]; // Multiple bars for stacked initiatives
 };
 
 type Row = {
@@ -52,7 +56,17 @@ export default function EngineersView() {
   const [selectedInitiatives, setSelectedInitiatives] = useState<Set<InitiativeID>>(new Set());
 
   useEffect(() => {
-    GetSchedule().then(setData).catch(console.error);
+    GetSchedule().then((data) => {
+      console.log('📊 EngineersView: Raw data received:', data);
+      // Log cells with multiple bars
+      data.Rows.forEach((row) => {
+        const multiBarCells = row.Cells.filter(c => c.Bars && c.Bars.length > 1);
+        if (multiBarCells.length > 0) {
+          console.log(`  ✨ ${row.Engineer.Name} has ${multiBarCells.length} cells with multiple bars:`, multiBarCells);
+        }
+      });
+      setData(data);
+    }).catch(console.error);
   }, []);
 
   const weeks = data?.Weeks ?? [];
@@ -79,14 +93,21 @@ export default function EngineersView() {
   const filteredRows = useMemo(() => {
     return rows.map((row) => ({
       ...row,
-      Cells: row.Cells.filter((cell) => 
-        !cell.HasBar || selectedInitiatives.has(cell.InitiativeID)
-      ).map((cell) => {
-        // Keep the cell structure but only show bars for selected initiatives
-        if (cell.HasBar && !selectedInitiatives.has(cell.InitiativeID)) {
-          return { ...cell, HasBar: false };
+      Cells: row.Cells.map((cell) => {
+        if (!cell.HasBar || !cell.Bars) {
+          return cell;
         }
-        return cell;
+        
+        // Filter bars to only include selected initiatives
+        const filteredBars = cell.Bars.filter((bar) => 
+          selectedInitiatives.has(bar.InitiativeID)
+        );
+        
+        return {
+          ...cell,
+          HasBar: filteredBars.length > 0,
+          Bars: filteredBars,
+        };
       }),
     })).filter((row) => 
       // Only show engineers who have at least one selected initiative
@@ -122,7 +143,16 @@ export default function EngineersView() {
       (cell) => {
         // Find the engineer for this cell to get their capacity
         const row = filteredRows.find(r => r.Cells.includes(cell));
-        return row?.Engineer.SPPerWeek ?? 0;
+        if (!row) return 0;
+        
+        // Sum up all allocations in this cell
+        if (cell.Bars && cell.Bars.length > 0) {
+          return cell.Bars.reduce((sum, bar) => {
+            const allocationPct = bar.AllocationPct || 1.0;
+            return sum + (row.Engineer.SPPerWeek * allocationPct);
+          }, 0);
+        }
+        return 0;
       }
     );
   }, [weeks, rows, filteredRows]);
@@ -153,43 +183,103 @@ export default function EngineersView() {
         )}
         renderBar={(engineer, cellData) => {
           const cell = cellData!;
-          const initiative = initiatives[cell.InitiativeID];
-          const allocationPct = cell.AllocationPct || 1.0;
-          const allocatedSP = engineer.SPPerWeek * allocationPct;
           
+          console.log('🎨 Rendering cell:', cell);
+          
+          // For cells with multiple bars, render them stacked
+          if (cell.Bars && cell.Bars.length > 0) {
+            const totalAllocation = cell.Bars.reduce((sum, bar) => sum + (bar.AllocationPct || 1.0), 0);
+            
+            return {
+              style: {
+                background: 'transparent',
+                padding: '4px',
+              },
+              label: (
+                <div style={{ 
+                  display: 'flex', 
+                  flexDirection: 'column', 
+                  gap: '3px', 
+                  width: '100%',
+                  alignItems: 'stretch'
+                }}>
+                  {cell.Bars.map((bar, idx) => {
+                    const initiative = initiatives[bar.InitiativeID];
+                    const allocationPct = bar.AllocationPct || 1.0;
+                    const allocatedSP = engineer.SPPerWeek * allocationPct;
+                    
+                    return (
+                      <div
+                        key={idx}
+                        style={{
+                          background: iniColors[bar.InitiativeID]?.bg || '#ccc',
+                          color: iniColors[bar.InitiativeID]?.text || '#000',
+                          padding: '6px 10px',
+                          borderRadius: '4px',
+                          fontSize: '12px',
+                          fontWeight: '600',
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          boxShadow: '0 1px 3px rgba(0,0,0,0.1)',
+                        }}
+                      >
+                        <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {initiative?.Name || bar.InitiativeID}
+                        </span>
+                        <span style={{ fontWeight: '700', marginLeft: '8px', flexShrink: 0 }}>
+                          {allocationPct < 1.0 ? `${Math.round(allocationPct * 100)}%` : ''}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              ),
+              tooltip: (
+                <>
+                  <strong>{cell.Bars.length > 1 ? 'Multiple Initiatives' : initiatives[cell.Bars[0].InitiativeID]?.Name}</strong>
+                  <br />
+                  <br />
+                  {cell.Bars.map((bar, idx) => {
+                    const initiative = initiatives[bar.InitiativeID];
+                    const allocationPct = bar.AllocationPct || 1.0;
+                    const allocatedSP = engineer.SPPerWeek * allocationPct;
+                    return (
+                      <div key={idx} style={{ marginBottom: idx < cell.Bars.length - 1 ? '8px' : '0' }}>
+                        <strong>{initiative?.Name}</strong>
+                        <br />
+                        {allocationPct === 1.0 ? (
+                          `${engineer.SPPerWeek} SP/week (100%)`
+                        ) : (
+                          `${allocatedSP} SP/week (${Math.round(allocationPct * 100)}% of ${engineer.SPPerWeek})`
+                        )}
+                      </div>
+                    );
+                  })}
+                  {cell.Bars.length > 1 && (
+                    <>
+                      <br />
+                      <strong>Total: {Math.round(totalAllocation * 100)}% allocated</strong>
+                    </>
+                  )}
+                </>
+              ),
+              onClick: () => {
+                // Open the first initiative in the stack
+                if (cell.Bars.length > 0) {
+                  setOpenIni(initiatives[cell.Bars[0].InitiativeID]);
+                }
+              },
+              ariaLabel: cell.Bars.length === 1 
+                ? `Open ${initiatives[cell.Bars[0].InitiativeID]?.Name}`
+                : `${cell.Bars.length} initiatives`,
+            };
+          }
+          
+          // Fallback for empty bars (shouldn't happen)
           return {
-            style: {
-              background: iniColors[cell.InitiativeID]?.bg,
-              color: iniColors[cell.InitiativeID]?.text,
-            },
-            label: initiative?.Name,
-            tooltip: (
-              <>
-                <strong>{initiative?.Name}</strong>
-                <br />
-                Initiative Total SP: {initiative?.TotalStoryPts}
-                <br />
-                <br />
-                <strong>{engineer.Name}'s Allocation:</strong>
-                <br />
-                {allocationPct === 1.0 ? (
-                  `${engineer.SPPerWeek} SP/week (100%)`
-                ) : (
-                  `${allocatedSP} SP/week (${Math.round(allocationPct * 100)}% of ${engineer.SPPerWeek})`
-                )}
-                <br />
-                <br />
-                Planned: {initiative?.PlannedStart} → {initiative?.PlannedEnd}
-                {initiative?.HardDeadline && (
-                  <>
-                    <br />
-                    Deadline: {initiative.HardDeadline}
-                  </>
-                )}
-              </>
-            ),
-            onClick: () => setOpenIni(initiative),
-            ariaLabel: `Open ${initiative?.Name}`,
+            label: '',
+            tooltip: null,
           };
         }}
       />

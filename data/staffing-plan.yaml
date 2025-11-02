@@ -108,6 +108,14 @@ assignments:
     engineer_id: e1
     start_week: "2025-W02"
     duration_weeks: 10
+    allocation_pct: 0.5
+
+  # Alice also works on iniC during the same period (stacked allocation test)
+  - initiative_id: iniC
+    engineer_id: e1
+    start_week: "2025-W02"
+    duration_weeks: 10
+    allocation_pct: 0.5
 
   - initiative_id: iniA
     engineer_id: e4
@@ -124,6 +132,7 @@ assignments:
     engineer_id: e1
     start_week: "2025-W12"
     duration_weeks: 4
+    allocation_pct: 0.3
 
   # API Refactor (iniC)
   - initiative_id: iniC
@@ -146,6 +155,7 @@ assignments:
     engineer_id: e1
     start_week: "2025-W16"
     duration_weeks: 8
+    allocation_pct: 0.4
 
   # Security Audit (iniE)
   - initiative_id: iniE

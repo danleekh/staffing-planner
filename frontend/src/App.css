@@ -74,6 +74,23 @@ thead .frozen {
 }
 .bar-label { font-weight: 600; }
 
+/* Stacked bars - render multiple initiative bars in one cell */
+.bar-cell .bar {
+    min-height: 40px;
+}
+
+/* Container for stacked bars should have no background */
+.bar:has(> div[style*="flex-direction: column"]) {
+    padding: 4px !important;
+    background: transparent !important;
+    box-shadow: none !important;
+}
+
+.bar:has(> div[style*="flex-direction: column"]):hover {
+    filter: none !important;
+    background: transparent !important;
+}
+
 /* Initiative bar with colored bottom stripe */
 .bar.initiative-bar {
     display: flex;

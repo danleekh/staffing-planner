@@ -1,11 +1,24 @@
 export namespace backend {
 	
+	export class BarData {
+	    InitiativeID: string;
+	    AllocationPct: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new BarData(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.InitiativeID = source["InitiativeID"];
+	        this.AllocationPct = source["AllocationPct"];
+	    }
+	}
 	export class Cell {
 	    Week: string;
 	    Span: number;
 	    HasBar: boolean;
-	    InitiativeID: string;
-	    AllocationPct: number;
+	    Bars: BarData[];
 	
 	    static createFrom(source: any = {}) {
 	        return new Cell(source);
@@ -16,9 +29,26 @@ export namespace backend {
 	        this.Week = source["Week"];
 	        this.Span = source["Span"];
 	        this.HasBar = source["HasBar"];
-	        this.InitiativeID = source["InitiativeID"];
-	        this.AllocationPct = source["AllocationPct"];
+	        this.Bars = this.convertValues(source["Bars"], BarData);
 	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 	export class Engineer {
 	    ID: string;

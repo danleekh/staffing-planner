@@ -44,12 +44,16 @@ type Assignment struct {
 // 2. Initiative View: Shows each initiative's row with engineer allocations
 
 // Engineer View Models
-type Cell struct {
-	Week          WeekISO
-	Span          int          // How many weeks this cell spans
-	HasBar        bool         // Does this cell have an initiative bar?
-	InitiativeID  InitiativeID // Which initiative (if HasBar=true)
+type BarData struct {
+	InitiativeID  InitiativeID // Which initiative
 	AllocationPct float64      // Allocation percentage (0.0-1.0)
+}
+
+type Cell struct {
+	Week   WeekISO
+	Span   int       // How many weeks this cell spans
+	HasBar bool      // Does this cell have initiative bars?
+	Bars   []BarData // Multiple bars for stacked initiatives (if HasBar=true)
 }
 
 type Row struct {
@@ -203,6 +207,18 @@ func (a *App) GetSchedule() (*SchedulePage, error) {
 	var rows []Row
 	for _, e := range engineers {
 		cells := buildRowCells(e.ID, weeks, assignments)
+
+		// Debug: log cells with multiple bars
+		for _, cell := range cells {
+			if len(cell.Bars) > 1 {
+				fmt.Printf("🔥 %s has cell at %s with %d bars: ", e.Name, cell.Week, len(cell.Bars))
+				for _, bar := range cell.Bars {
+					fmt.Printf("%s (%.0f%%) ", bar.InitiativeID, bar.AllocationPct*100)
+				}
+				fmt.Println()
+			}
+		}
+
 		rows = append(rows, Row{Engineer: e, Cells: cells})
 	}
 
@@ -239,16 +255,13 @@ func (a *App) GetInitiativesView() (*InitiativesPage, error) {
 
 func ptr(s string) *string { return &s }
 
-type cellSlot struct {
-	initiativeID  *InitiativeID
-	allocationPct float64
-}
-
 func buildRowCells(engineerID EngineerID, weeks []WeekISO, assigns []Assignment) []Cell {
-	slots := make(map[WeekISO]*cellSlot, len(weeks))
+	// Build a map of week -> list of initiatives
+	weekBars := make(map[WeekISO][]BarData)
 	for _, w := range weeks {
-		slots[w] = nil
+		weekBars[w] = []BarData{}
 	}
+
 	for _, a := range assigns {
 		if a.EngineerID != engineerID {
 			continue
@@ -261,47 +274,69 @@ func buildRowCells(engineerID EngineerID, weeks []WeekISO, assigns []Assignment)
 		if alloc == 0 {
 			alloc = 1.0 // default to 100%
 		}
+		// Add this initiative to each week it spans
 		for i := 0; i < a.DurationW && startIdx+i < len(weeks); i++ {
 			w := weeks[startIdx+i]
-			id := a.InitiativeID
-			slots[w] = &cellSlot{
-				initiativeID:  &id,
-				allocationPct: alloc,
-			}
+			weekBars[w] = append(weekBars[w], BarData{
+				InitiativeID:  a.InitiativeID,
+				AllocationPct: alloc,
+			})
 		}
 	}
 
+	// Build cells by merging consecutive weeks with identical bar sets
 	var cells []Cell
 	for i := 0; i < len(weeks); {
 		w := weeks[i]
-		slot := slots[w]
-		if slot == nil || slot.initiativeID == nil {
+		bars := weekBars[w]
+
+		if len(bars) == 0 {
 			cells = append(cells, Cell{Week: w, HasBar: false, Span: 1})
 			i++
 			continue
 		}
-		// Look ahead for consecutive weeks with same initiative and allocation
+
+		// Look ahead for consecutive weeks with same bar set
 		span := 1
 		for i+span < len(weeks) {
 			next := weeks[i+span]
-			nextSlot := slots[next]
-			if nextSlot == nil || nextSlot.initiativeID == nil ||
-				*nextSlot.initiativeID != *slot.initiativeID ||
-				nextSlot.allocationPct != slot.allocationPct {
+			if !sameBarSet(weekBars[next], bars) {
 				break
 			}
 			span++
 		}
+
 		cells = append(cells, Cell{
-			Week:          w,
-			HasBar:        true,
-			Span:          span,
-			InitiativeID:  *slot.initiativeID,
-			AllocationPct: slot.allocationPct,
+			Week:   w,
+			HasBar: true,
+			Span:   span,
+			Bars:   bars,
 		})
 		i += span
 	}
+
 	return cells
+}
+
+func sameBarSet(a, b []BarData) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	if len(a) == 0 {
+		return true
+	}
+	// Create maps for comparison
+	aMap := make(map[InitiativeID]float64)
+	for _, bar := range a {
+		aMap[bar.InitiativeID] = bar.AllocationPct
+	}
+	for _, bar := range b {
+		alloc, exists := aMap[bar.InitiativeID]
+		if !exists || alloc != bar.AllocationPct {
+			return false
+		}
+	}
+	return true
 }
 
 func indexOf(xs []string, v string) int {
