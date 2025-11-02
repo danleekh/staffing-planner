@@ -5,6 +5,7 @@ import { initiativeColors } from "./colors";
 import InitiativesFilter from "./InitiativesFilter";
 import ScheduleTable, { ScheduleRow } from "./ScheduleTable";
 import { calculateCapacityMetrics } from "./scheduleUtils";
+import InitiativeDialog from "./components/InitiativeDialog";
 
 type WeekISO = string;
 type InitiativeID = string;
@@ -310,42 +311,10 @@ export default function InitiativesView() {
         }}
       />
 
-      <dialog id="dlg" open={!!openInitiative} onClose={() => setOpenInitiative(null)}>
-        {openInitiative && (
-          <>
-            <div className="head">
-              <h3>{openInitiative.Name}</h3>
-              <button className="close" onClick={() => setOpenInitiative(null)}>
-                Close
-              </button>
-            </div>
-            <ul className="kv">
-              <li>
-                <b>Total SP</b>
-                <span>{openInitiative.TotalStoryPts}</span>
-              </li>
-              <li>
-                <b>Planned</b>
-                <span>
-                  {openInitiative.PlannedStart} → {openInitiative.PlannedEnd}
-                </span>
-              </li>
-              {openInitiative.HardStart && (
-                <li>
-                  <b>Hard start</b>
-                  <span>{openInitiative.HardStart}</span>
-                </li>
-              )}
-              {openInitiative.HardDeadline && (
-                <li>
-                  <b>Deadline</b>
-                  <span>{openInitiative.HardDeadline}</span>
-                </li>
-              )}
-            </ul>
-          </>
-        )}
-      </dialog>
+      <InitiativeDialog 
+        initiative={openInitiative} 
+        onClose={() => setOpenInitiative(null)} 
+      />
     </div>
   );
 }

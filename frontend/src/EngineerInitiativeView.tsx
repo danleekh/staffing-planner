@@ -4,6 +4,7 @@ import { GetEngineerScheduleView } from "../wailsjs/go/backend/App";
 import { initiativeColors } from "./colors";
 import InitiativesFilter from "./InitiativesFilter";
 import EngineerSection from "./components/EngineerSection";
+import TimelineHeader from "./components/TimelineHeader";
 import { InitiativeBar, EngineerInfo, InitiativeID, WeekISO, EngineerID } from "./components/types";
 
 interface EngineerRow {
@@ -97,7 +98,7 @@ export default function EngineerInitiativeView() {
 
   return (
     <div className="wrap">
-      <h2>Engineer Initiatives Timeline</h2>
+      <h2>Engineers & Initiatives</h2>
 
       <InitiativesFilter
         initiatives={initiatives}
@@ -108,13 +109,7 @@ export default function EngineerInitiativeView() {
 
       <div className="table-wrap">
         <table className="schedule">
-          <thead>
-            <tr>
-              {weeks.map((week) => (
-                <th key={week}>{week.replace("2025-", "")}</th>
-              ))}
-            </tr>
-          </thead>
+          <TimelineHeader weeks={weeks} />
           <tbody>
             {filteredRows.map((row) => (
               <EngineerSection
