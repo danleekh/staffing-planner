@@ -1,6 +1,7 @@
 import { ReactNode } from "react";
 import "./App.css";
 import { WeeklyCapacityMetrics } from "./scheduleUtils";
+import SpanCell from "./components/SpanCell";
 
 type WeekISO = string;
 
@@ -23,7 +24,10 @@ export type ScheduleTableProps<TRowData = unknown, TCellData = unknown> = {
   weeklyCapacity?: Record<WeekISO, number>;
   capacityMetrics?: WeeklyCapacityMetrics;
   renderRowHeader: (rowData: TRowData) => ReactNode;
-  renderBar: (rowData: TRowData, cellData: TCellData | undefined) => {
+  renderBar: (
+    rowData: TRowData,
+    cellData: TCellData | undefined,
+  ) => {
     style?: React.CSSProperties;
     label: ReactNode;
     tooltip?: ReactNode;
@@ -43,7 +47,11 @@ export default function ScheduleTable<TRowData = unknown, TCellData = unknown>({
   renderBar,
 }: ScheduleTableProps<TRowData, TCellData>) {
   // Use capacityMetrics if provided, otherwise fall back to weeklyCapacity
-  const metrics = capacityMetrics || (weeklyCapacity ? { planned: weeklyCapacity, available: {}, total: {} } : null);
+  const metrics =
+    capacityMetrics ||
+    (weeklyCapacity
+      ? { planned: weeklyCapacity, available: {}, total: {} }
+      : null);
 
   return (
     <div className="table-wrap">
@@ -55,7 +63,14 @@ export default function ScheduleTable<TRowData = unknown, TCellData = unknown>({
               <th key={w}>
                 <div>{w}</div>
                 {metrics && (
-                  <div style={{ fontSize: '0.85em', fontWeight: 'normal', marginTop: '4px', lineHeight: '1.4' }}>
+                  <div
+                    style={{
+                      fontSize: "0.85em",
+                      fontWeight: "normal",
+                      marginTop: "4px",
+                      lineHeight: "1.4",
+                    }}
+                  >
                     <div>Planned: {metrics.planned[w] || 0} SP</div>
                     {capacityMetrics && (
                       <div>Available: {metrics.available[w] || 0} SP</div>
@@ -69,34 +84,32 @@ export default function ScheduleTable<TRowData = unknown, TCellData = unknown>({
         <tbody>
           {rows.map((r, rowIdx) => (
             <tr key={rowIdx}>
-              <td className="frozen">
-                {renderRowHeader(r.RowData)}
-              </td>
+              <td className="frozen">{renderRowHeader(r.RowData)}</td>
 
-              {r.Cells.map((c, idx) =>
-                c.HasBar ? (
-                  <td key={`${c.Week}-${idx}`} className="bar-cell" colSpan={c.Span}>
-                    {(() => {
-                      const barProps = renderBar(r.RowData, c.Data);
-                      return (
-                        <button
-                          className={`bar ${barProps.className || ''}`}
-                          style={barProps.style}
-                          onClick={barProps.onClick}
-                          aria-label={barProps.ariaLabel}
-                        >
-                          <span className="bar-label">{barProps.label}</span>
-                          {barProps.tooltip && (
-                            <span className="tooltip">{barProps.tooltip}</span>
-                          )}
-                        </button>
-                      );
-                    })()}
-                  </td>
-                ) : (
-                  <td key={`${c.Week}-${idx}`} />
-                )
-              )}
+              {r.Cells.map((c, idx) => (
+                <SpanCell
+                  key={`${c.Week}-${idx}`}
+                  span={c.Span}
+                  hasBar={c.HasBar}
+                  className="bar-cell"
+                  renderContent={() => {
+                    const barProps = renderBar(r.RowData, c.Data);
+                    return (
+                      <button
+                        className={`bar ${barProps.className || ""}`}
+                        style={barProps.style}
+                        onClick={barProps.onClick}
+                        aria-label={barProps.ariaLabel}
+                      >
+                        <span className="bar-label">{barProps.label}</span>
+                        {barProps.tooltip && (
+                          <span className="tooltip">{barProps.tooltip}</span>
+                        )}
+                      </button>
+                    );
+                  }}
+                />
+              ))}
             </tr>
           ))}
         </tbody>
