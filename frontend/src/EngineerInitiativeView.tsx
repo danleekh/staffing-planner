@@ -5,6 +5,7 @@ import { initiativeColors } from "./colors";
 import InitiativesFilter from "./InitiativesFilter";
 import EngineerSection from "./components/EngineerSection";
 import TimelineHeader from "./components/TimelineHeader";
+import GrandTotalsFooter from "./components/GrandTotalsFooter";
 import { InitiativeBar, EngineerInfo, InitiativeID, WeekISO, EngineerID, WeeklyTotal, EngineerTotal } from "./components/types";
 
 interface EngineerRow {
@@ -124,70 +125,13 @@ export default function EngineerInitiativeView() {
               />
             ))}
           </tbody>
+          <GrandTotalsFooter
+            weeks={weeks}
+            weeklyTotals={data.WeeklyTotals || []}
+            engineerCount={filteredRows.length}
+          />
         </table>
       </div>
-
-      {/* Grand Total Footer - Fixed at bottom */}
-      {data.WeeklyTotals && (
-        <div
-          style={{
-            position: "sticky",
-            bottom: 0,
-            left: 0,
-            right: 0,
-            background: "#fff",
-            borderTop: "2px solid #ddd",
-            boxShadow: "0 -2px 8px rgba(0,0,0,0.08)",
-            zIndex: 100,
-            padding: "8px 12px",
-          }}
-        >
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
-            <div style={{ fontSize: "12px", fontWeight: 700, color: "#2c3e50" }}>
-              Grand Totals
-            </div>
-            <div style={{ fontSize: "11px", color: "#666" }}>
-              {filteredRows.length} {filteredRows.length === 1 ? "engineer" : "engineers"}
-            </div>
-          </div>
-          
-          <div style={{
-            overflowX: "auto",
-            overflowY: "hidden",
-            maxHeight: "60px",
-          }}>
-            <div style={{
-              display: "flex",
-              gap: "6px",
-              minWidth: "fit-content",
-            }}>
-              {data.WeeklyTotals.map((total) => (
-                <div
-                  key={total.Week}
-                  style={{
-                    minWidth: "55px",
-                    padding: "4px 6px",
-                    background: total.TotalSP > 0 ? "#e3f2fd" : "#f5f5f5",
-                    borderRadius: "3px",
-                    textAlign: "center",
-                    fontSize: "10px",
-                  }}
-                >
-                  <div style={{ fontWeight: 600, color: "#1976d2", fontSize: "9px" }}>
-                    {total.Week.replace("2025-", "")}
-                  </div>
-                  <div style={{ color: "#666", marginTop: "1px", fontSize: "11px", fontWeight: 600 }}>
-                    {Math.round(total.TotalSP)}
-                  </div>
-                  <div style={{ color: "#999", fontSize: "9px" }}>
-                    {Math.round(total.AllocationPct * 100)}%
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
 
       {filteredRows.length === 0 && (
         <div style={{

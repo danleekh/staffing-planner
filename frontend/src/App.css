@@ -43,6 +43,13 @@ thead th {
     text-align: center;
     border-right: 1px solid #34495e;
 }
+tfoot td {
+    position: sticky;
+    bottom: 0;
+    z-index: 100;
+    border-top: 2px solid #2c3e50;
+    box-shadow: 0 -2px 8px rgba(0,0,0,0.1);
+}
 .frozen { 
     position: sticky; left: 0; 
     background: #ecf0f1; 
