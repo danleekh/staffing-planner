@@ -13,25 +13,30 @@ export default function AssignmentBlock({
   color,
   engineerSPPerWeek,
 }: AssignmentBlockProps) {
-  const assignStartIdx = weeks.indexOf(bar.AssignmentStartWeek);
-  const assignEndIdx = weeks.indexOf(bar.AssignmentEndWeek);
-  const assignmentSpan = assignEndIdx - assignStartIdx + 1;
+  const iniStartIdx = weeks.indexOf(bar.InitiativeStartWeek);
+  const iniEndIdx = weeks.indexOf(bar.InitiativeEndWeek);
+  const initiativeSpan = iniEndIdx - iniStartIdx + 1;
 
-  if (assignStartIdx < 0) {
-    return null; // Assignment not in visible weeks
+  if (iniStartIdx < 0) {
+    return null; // Initiative not in visible weeks
   }
+
+  // Calculate fill percentages for the assignment within the initiative
+  const fillStartPct = (bar.OffsetFromStart / bar.InitiativeDuration) * 100;
+  const fillWidthPct = (bar.AssignmentDuration / bar.InitiativeDuration) * 100;
+  const isFullCoverage = bar.OffsetFromStart === 0 && bar.OffsetFromEnd === 0;
 
   return (
     <>
-      {/* Empty cells before assignment starts */}
-      {assignStartIdx > 0 &&
-        Array.from({ length: assignStartIdx }).map((_, idx) => (
+      {/* Empty cells before initiative starts */}
+      {iniStartIdx > 0 &&
+        Array.from({ length: iniStartIdx }).map((_, idx) => (
           <td key={`empty-before-${idx}`}></td>
         ))}
 
-      {/* Assignment cell with colspan */}
+      {/* Assignment bar spanning the full initiative timeline */}
       <td
-        colSpan={assignmentSpan}
+        colSpan={initiativeSpan}
         style={{
           padding: "2px 4px",
           verticalAlign: "bottom",
@@ -39,19 +44,37 @@ export default function AssignmentBlock({
       >
         <div
           style={{
-            background: color.bg,
+            background: isFullCoverage ? color.bg : `${color.bg}20`, // Light background if partial
             height: "8px",
             borderRadius: "2px",
             position: "relative",
+            overflow: "hidden",
           }}
-          title={`${bar.InitiativeName} - ${Math.round(bar.AllocationPct * 100)}% (${Math.round(bar.TotalAllocatedSP)} SP)`}
         >
+          {/* Filled portion (assignment coverage) */}
+          {!isFullCoverage && (
+            <div
+              style={{
+                position: "absolute",
+                left: `${fillStartPct}%`,
+                top: 0,
+                bottom: 0,
+                width: `${fillWidthPct}%`,
+                background: color.bg,
+                borderRadius: "1px",
+              }}
+            />
+          )}
+
           {/* Tooltip */}
           <div className="tooltip">
             <strong>Assignment</strong>
             <br />
             <br />
-            {bar.AssignmentStartWeek} → {bar.AssignmentEndWeek} (
+            <strong>Initiative:</strong> {bar.InitiativeStartWeek} → {bar.InitiativeEndWeek} (
+            {bar.InitiativeDuration} weeks)
+            <br />
+            <strong>Assignment:</strong> {bar.AssignmentStartWeek} → {bar.AssignmentEndWeek} (
             {bar.AssignmentDuration} weeks)
             <br />
             <br />
@@ -61,13 +84,21 @@ export default function AssignmentBlock({
             {Math.round(bar.AllocationPct * 100)}% of {engineerSPPerWeek})
             <br />
             Total: {Math.round(bar.TotalAllocatedSP)} SP
+            <br />
+            <br />
+            <strong>Coverage:</strong>
+            <br />
+            {bar.OffsetFromStart > 0 && `Starts ${bar.OffsetFromStart} weeks after initiative`}
+            {bar.OffsetFromStart === 0 && bar.OffsetFromEnd === 0 && "Full coverage"}
+            {bar.OffsetFromStart === 0 && bar.OffsetFromEnd > 0 && "From start"}
+            {bar.OffsetFromEnd > 0 && ` (ends ${bar.OffsetFromEnd} weeks before initiative)`}
           </div>
         </div>
       </td>
 
-      {/* Empty cells after assignment ends */}
-      {assignEndIdx < weeks.length - 1 &&
-        Array.from({ length: weeks.length - 1 - assignEndIdx }).map((_, idx) => (
+      {/* Empty cells after initiative ends */}
+      {iniEndIdx < weeks.length - 1 &&
+        Array.from({ length: weeks.length - 1 - iniEndIdx }).map((_, idx) => (
           <td key={`empty-after-${idx}`}></td>
         ))}
     </>
